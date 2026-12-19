@@ -13,27 +13,29 @@
 </form><button id="reset" class="secondary" type="button">Send password reset email</button>
 <p><small>Supabase may require email confirmation before a new account can sign in.</small></p></div>
 <div id="loggedIn" class="hidden"><p>Signed in as <strong id="currentEmail"></strong>.</p><p class="note">Authentication works, but paid access and cloud lead management are not connected yet.</p><button id="signOut">Sign out</button></div>
-<p id="status" class="status" role="status" aria-live="polite">Loading secure account connection… If this message remains, try disabling browser extensions for this page.</p>
+<p id="status" class="status" role="status" aria-live="polite">Starting account form…</p>
 </section></main><footer>LeadKeeper · Private development preview · No live billing</footer>
-<script type="module">
-const reportError=(e)=>{const el=document.getElementById('status');el.textContent='Account page error: '+(e?.message||String(e))+'. Please refresh or send us this message.';el.className='status error';};
-window.addEventListener('error',e=>reportError(e.error||e.message));
-window.addEventListener('unhandledrejection',e=>reportError(e.reason));
-try {
-const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-const url='https://uwzacxekjukllifsnyxh.supabase.co';
-const publishableKey='sb_publishable_1Ax2jhFuiiBmNTKW0UzsJA_dIppbo90';
-const supabase=createClient(url,publishableKey,{auth:{flowType:'pkce',autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+<script>
+(function(){
+'use strict';
+const base='https://uwzacxekjukllifsnyxh.supabase.co';
+const key='sb_publishable_1Ax2jhFuiiBmNTKW0UzsJA_dIppbo90';
 const $=id=>document.getElementById(id);
-function status(message,error=false){$('status').textContent=message;$('status').className='status '+(error?'error':'success')}
-function show(user){$('loggedOut').classList.toggle('hidden',!!user);$('loggedIn').classList.toggle('hidden',!user);$('currentEmail').textContent=user?.email||''}
-function credentials(){const email=$('email').value.trim(),password=$('password').value;if(!email||!password)throw Error('Enter an email and password.');return {email,password}}
-async function run(fn){for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=true;status('Working…');try{await fn()}catch(e){status(e.message||'Something went wrong.',true)}finally{for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=false}}
-$('authForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const {error}=await supabase.auth.signInWithPassword(credentials());if(error)throw error;status('Signed in successfully.')}})});
-$('signUp').onclick=()=>{if(!$('authForm').reportValidity())return;run(async()=>{const {email,password}=credentials();const {data,error}=await supabase.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname});if(error)throw error;status(data.session?'Test account created and signed in.':'If this address can register, check your email for a confirmation link.');});};
-$('reset').onclick=()=>run(async()=>{const email=$('email').value.trim();if(!email)throw Error('Enter your email address first.');const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;status('If the address is registered, password reset instructions will be sent.');});
-$('signOut').onclick=()=>run(async()=>{const {error}=await supabase.auth.signOut();if(error)throw error;status('Signed out.');});
-supabase.auth.onAuthStateChange((event,session)=>{show(session?.user);if(event==='PASSWORD_RECOVERY')status('Password recovery link recognized. Password update UI is not implemented yet; do not use this page to complete a reset.',true)});
-const {data,error}=await supabase.auth.getSession();if(error)status(error.message,true);else {show(data.session?.user);status(data.session?.user?'Account connected. You are signed in.':'Account connection ready. Enter an email and password, then choose Create test account.');}
-} catch(e) { reportError(e); }
+const msg=(message,isError=false)=>{const e=$('status');e.textContent=message;e.className='status '+(isError?'error':'success');};
+const sessionKey='leadkeeper-auth-test-session';
+let session=null;
+function show(){const u=session&&session.user;$('loggedOut').classList.toggle('hidden',!!u);$('loggedIn').classList.toggle('hidden',!u);$('currentEmail').textContent=u?.email||'';}
+function save(value){session=value;try{if(value)sessionStorage.setItem(sessionKey,JSON.stringify(value));else sessionStorage.removeItem(sessionKey);}catch{}show();}
+function credentials(){const email=$('email').value.trim();const password=$('password').value;if(!email||!password)throw Error('Enter your email and password.');return {email,password};}
+async function request(path,body){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),15000);try{const response=await fetch(base+'/auth/v1/'+path,{method:'POST',headers:{'Content-Type':'application/json','apikey':key},body:JSON.stringify(body),signal:controller.signal});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.msg||data.error_description||data.message||data.error||'Request failed (HTTP '+response.status+').');return data;}catch(e){if(e.name==='AbortError')throw Error('Connection timed out. Check your network or browser extensions.');throw e;}finally{clearTimeout(timer);}}
+async function run(action){for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=true;msg('Contacting Supabase…');try{await action();}catch(e){msg(e.message||'Unable to connect.',true);}finally{for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=false;}}
+$('authForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const data=await request('token?grant_type=password',credentials());if(!data.access_token||!data.user)throw Error('Sign-in response was incomplete.');save(data);msg('Signed in successfully. Account authentication is working.');});});
+$('signUp').addEventListener('click',()=>{if(!$('authForm').reportValidity())return;run(async()=>{const data=await request('signup',{...credentials(),email_redirect_to:location.origin+location.pathname});if(data.access_token&&data.user){save(data);msg('Test account created and signed in.');}else{msg('Registration request accepted. Check your email for a confirmation link.');}});});
+$('reset').addEventListener('click',()=>run(async()=>{const email=$('email').value.trim();if(!email)throw Error('Enter your email address first.');await request('recover',{email});msg('If the address is registered, check your email for reset instructions. Password-change completion is not implemented yet.');}));
+$('signOut').addEventListener('click',()=>run(async()=>{save(null);msg('Signed out of this browser test.');}));
+window.addEventListener('error',e=>msg('Page error: '+e.message,true));
+window.addEventListener('unhandledrejection',e=>msg('Connection error: '+(e.reason?.message||e.reason),true));
+try{const stored=sessionStorage.getItem(sessionKey);if(stored){const candidate=JSON.parse(stored);if(candidate?.expires_at&&candidate.expires_at*1000>Date.now()&&candidate.user)session=candidate;else sessionStorage.removeItem(sessionKey);}}catch{}
+show();msg('Account connection ready. Enter your email and password to create a test account.');
+})();
 </script></body></html>
