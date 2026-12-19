@@ -58,19 +58,29 @@ async function syncSubscription(id:string,checkoutUserId?:string){
   // ID is already recorded in our database.
   const previous=await db("GET","subscriptions?select=stripe_subscription_id,stripe_customer_id&user_id=eq."+encodeURIComponent(userId)+"&limit=1");
   const recordedId=previous?.[0]?.stripe_subscription_id;
-  const recordedCustomer=previous?.[0]?.stripe_customer_id;
-  if(recordedCustomer&&recordedCustomer!==customerId)throw Error("Stripe customer mismatch");
   if(!validUuid(metaUserId)&&id!==recordedId&&checkoutUserId!==userId)throw Error("Unmapped Stripe subscription");
 
-  const list=await stripeGet("subscriptions?customer="+encodeURIComponent(customerId)+"&status=all&limit=100");
-  if(list.has_more)throw Error("Stripe subscription list requires pagination; refusing incomplete reconciliation");
-  const candidates=(list.data||[]).filter((sub:any)=>
-    strId(sub.customer)===customerId &&
-    (sub.metadata?.supabase_user_id===userId ||
-     (sub.id===recordedId && !sub.metadata?.supabase_user_id) ||
-     (sub.id===id && checkoutUserId===userId))
-  );
-  if(!candidates.some((sub:any)=>sub.id===id))throw Error("Changed subscription not associated with account");
+  // Search across Stripe customers, because separate checkout sessions can
+  // create distinct customer objects for the same authenticated Supabase user.
+  // Only exact server-verified user metadata or the previously recorded ID
+  // qualifies a subscription for this account.
+  const escapedUserId=userId.replace(/'/g,"\\'");
+  const query=encodeURIComponent("metadata['supabase_user_id']:'"+escapedUserId+"'");
+  const search=await stripeGet("subscriptions/search?query="+query+"&limit=100");
+  if(search.has_more)throw Error("Stripe subscription search requires pagination");
+  const byId=new Map<string,any>();
+  for(const sub of search.data||[]){
+    if(sub.metadata?.supabase_user_id===userId)byId.set(sub.id,sub);
+  }
+  // Search indexing is eventually consistent. Always fetch the triggering
+  // subscription and the recorded subscription directly as well.
+  if(validUuid(metaUserId)||checkoutUserId===userId)byId.set(id,changed);
+  if(recordedId){
+    const recorded=recordedId===id?changed:await stripeGet("subscriptions/"+encodeURIComponent(recordedId));
+    if(!recorded.metadata?.supabase_user_id||recorded.metadata.supabase_user_id===userId)byId.set(recorded.id,recorded);
+  }
+  if(!byId.has(id))throw Error("Changed subscription not associated with account");
+  const candidates=[...byId.values()];
   const period=(sub:any)=>sub.current_period_end??sub.items?.data?.[0]?.current_period_end;
   const entitled=(sub:any)=>["active","trialing"].includes(sub.status)&&
     Number.isFinite(period(sub))&&period(sub)*1000>Date.now();
@@ -85,7 +95,7 @@ async function syncSubscription(id:string,checkoutUserId?:string){
   const end=period(chosen);
   await db("POST","subscriptions?on_conflict=user_id",{
     user_id:userId,
-    stripe_customer_id:customerId,
+    stripe_customer_id:strId(chosen.customer),
     stripe_subscription_id:chosen.id,
     status:chosen.status,
     current_period_end:Number.isFinite(end)?new Date(end*1000).toISOString():null,
