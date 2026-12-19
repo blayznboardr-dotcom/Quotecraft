@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>LeadKeeper | Account setup test</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172b40;background:#f3f7fa}*{box-sizing:border-box}body{margin:0;min-height:100vh}header{background:linear-gradient(115deg,#0b1b31,#17515b);color:white;padding:22px max(20px,calc((100vw - 900px)/2))}header a{color:#b7f8e6;text-decoration:none;font-weight:800}main{max-width:540px;margin:50px auto;padding:0 18px}.panel{background:white;border:1px solid #dbe5ec;border-radius:17px;padding:clamp(20px,5vw,35px);box-shadow:0 16px 45px #17384b12}h1{font-size:2rem;letter-spacing:-.04em;margin:0 0 10px}p{line-height:1.6}.note{background:#eaf5f2;padding:13px;border-radius:10px;color:#164f4b;font-size:.92rem}label{display:block;font-weight:700;margin:16px 0 6px}input{width:100%;font:inherit;padding:13px;border:1px solid #8ba3b4;border-radius:9px}button{font:inherit;cursor:pointer;border:0;border-radius:9px;background:#117a70;color:white;padding:12px 16px;font-weight:750;margin:12px 8px 0 0}button:hover{background:#0b6159}button.secondary{background:#e9f1f5;color:#143b51}button:disabled{opacity:.6;cursor:wait}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #e9ad3c;outline-offset:3px}.status{margin-top:18px;white-space:pre-wrap;min-height:1.5em}.error{color:#9b2424}.success{color:#13644c}.hidden{display:none}small{color:#50697a}footer{text-align:center;color:#536879;padding:20px}</style></head>
+<body><header><a href="./">LeadKeeper</a> · Account development preview</header>
+<main><section class="panel"><h1>Account sign-in test</h1>
+<p class="note">Development only. Registration does not start a subscription or grant access to the paid LeadKeeper service. Do not enter real customer leads yet.</p>
+<div id="loggedOut"><form id="authForm">
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" maxlength="254" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required>
+<button id="signIn" type="submit">Sign in</button><button id="signUp" class="secondary" type="button">Create test account</button>
+</form><button id="reset" class="secondary" type="button">Send password reset email</button>
+<p><small>Supabase may require email confirmation before a new account can sign in.</small></p></div>
+<div id="loggedIn" class="hidden"><p>Signed in as <strong id="currentEmail"></strong>.</p><p class="note">Authentication works, but paid access and cloud lead management are not connected yet.</p><button id="signOut">Sign out</button></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</section></main><footer>LeadKeeper · Private development preview · No live billing</footer>
+<script type="module">
+import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const url='https://uwzacxekjukllifsnyxh.supabase.co';
+const publishableKey='sb_publishable_1Ax2jhFuiiBmNTKW0UzsJA_dIppbo90';
+const supabase=createClient(url,publishableKey,{auth:{flowType:'pkce',autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+function status(message,error=false){$('status').textContent=message;$('status').className='status '+(error?'error':'success')}
+function show(user){$('loggedOut').classList.toggle('hidden',!!user);$('loggedIn').classList.toggle('hidden',!user);$('currentEmail').textContent=user?.email||''}
+function credentials(){const email=$('email').value.trim(),password=$('password').value;if(!email||!password)throw Error('Enter an email and password.');return {email,password}}
+async function run(fn){for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=true;status('Working…');try{await fn()}catch(e){status(e.message||'Something went wrong.',true)}finally{for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=false}}
+$('authForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const {error}=await supabase.auth.signInWithPassword(credentials());if(error)throw error;status('Signed in successfully.')}})});
+$('signUp').onclick=()=>run(async()=>{const {email,password}=credentials();const {data,error}=await supabase.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname});if(error)throw error;status(data.session?'Test account created and signed in.':'If this address can register, check your email for a confirmation link.');});
+$('reset').onclick=()=>run(async()=>{const email=$('email').value.trim();if(!email)throw Error('Enter your email address first.');const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;status('If the address is registered, password reset instructions will be sent.');});
+$('signOut').onclick=()=>run(async()=>{const {error}=await supabase.auth.signOut();if(error)throw error;status('Signed out.');});
+supabase.auth.onAuthStateChange((event,session)=>{show(session?.user);if(event==='PASSWORD_RECOVERY')status('Password recovery link recognized. Password update UI is not implemented yet; do not use this page to complete a reset.',true)});
+const {data,error}=await supabase.auth.getSession();if(error)status(error.message,true);else show(data.session?.user);
+</script></body></html>
