@@ -117,6 +117,14 @@ Deno.serve(async(req)=>{
   try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON"},400)}
   if(typeof event?.id!=="string"||typeof event?.type!=="string")return json({error:"Invalid event"},400);
   try{
+    // Duplicate deliveries are common. Previously recorded events need no replay.
+    // Subscription reconciliation is itself repeat-safe if two deliveries race.
+    let alreadyProcessed=false;
+    try{
+      const seen=await db("GET","stripe_webhook_events?select=stripe_event_id&stripe_event_id=eq."+encodeURIComponent(event.id)+"&limit=1");
+      alreadyProcessed=Array.isArray(seen)&&seen.length>0;
+    }catch(err){console.error("Webhook event lookup unavailable; continuing safe reconciliation",err instanceof Error?err.message:"unknown")}
+    if(alreadyProcessed)return json({received:true,duplicate:true});
     if(event.type==="checkout.session.completed"){
       const session=event.data?.object;
       if(session?.mode==="subscription"&&session?.payment_status!=="unpaid"){
@@ -130,7 +138,14 @@ Deno.serve(async(req)=>{
       if(!subscriptionId)throw Error("Missing subscription ID");
       await syncSubscription(subscriptionId);
     }
-    // Safe to repeat: subscription state is read fresh from Stripe and upserted.
+    // Record only after successful processing. A tracking outage must not block
+    // subscription reconciliation; failed writes remain visible in function logs.
+    try{
+      await db("POST","stripe_webhook_events?on_conflict=stripe_event_id",{
+        stripe_event_id:event.id,
+        received_at:new Date().toISOString()
+      });
+    }catch(err){console.error("Webhook event tracking unavailable",event.id,err instanceof Error?err.message:"unknown")}
     return json({received:true});
   }catch(err){
     console.error("Stripe webhook processing error",event.id,event.type,err instanceof Error?err.message:"unknown");
