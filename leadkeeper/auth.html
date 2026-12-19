@@ -13,10 +13,14 @@
 </form><button id="reset" class="secondary" type="button">Send password reset email</button>
 <p><small>Supabase may require email confirmation before a new account can sign in.</small></p></div>
 <div id="loggedIn" class="hidden"><p>Signed in as <strong id="currentEmail"></strong>.</p><p class="note">Authentication works, but paid access and cloud lead management are not connected yet.</p><button id="signOut">Sign out</button></div>
-<p id="status" class="status" role="status" aria-live="polite"></p>
+<p id="status" class="status" role="status" aria-live="polite">Loading secure account connection…</p>
 </section></main><footer>LeadKeeper · Private development preview · No live billing</footer>
 <script type="module">
-import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const reportError=(e)=>{const el=document.getElementById('status');el.textContent='Account page error: '+(e?.message||String(e))+'. Please refresh or send us this message.';el.className='status error';};
+window.addEventListener('error',e=>reportError(e.error||e.message));
+window.addEventListener('unhandledrejection',e=>reportError(e.reason));
+try {
+const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
 const url='https://uwzacxekjukllifsnyxh.supabase.co';
 const publishableKey='sb_publishable_1Ax2jhFuiiBmNTKW0UzsJA_dIppbo90';
 const supabase=createClient(url,publishableKey,{auth:{flowType:'pkce',autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
@@ -31,4 +35,5 @@ $('reset').onclick=()=>run(async()=>{const email=$('email').value.trim();if(!ema
 $('signOut').onclick=()=>run(async()=>{const {error}=await supabase.auth.signOut();if(error)throw error;status('Signed out.');});
 supabase.auth.onAuthStateChange((event,session)=>{show(session?.user);if(event==='PASSWORD_RECOVERY')status('Password recovery link recognized. Password update UI is not implemented yet; do not use this page to complete a reset.',true)});
 const {data,error}=await supabase.auth.getSession();if(error)status(error.message,true);else show(data.session?.user);
+} catch(e) { reportError(e); }
 </script></body></html>
