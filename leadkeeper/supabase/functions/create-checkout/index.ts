@@ -1,10 +1,12 @@
 // LeadKeeper: authenticated Stripe Checkout session creator (sandbox).
-// Deploy as Supabase Edge Function "create-checkout" with JWT verification enabled.
+// Deploy as Supabase Edge Function "create-checkout". Auth is verified in this code.
 // Required secrets: STRIPE_SECRET_KEY (sk_test_...), STRIPE_PRICE_ID (price_...).
 // SUPABASE_URL and SUPABASE_ANON_KEY are provided by Supabase.
-const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const allowedOrigin="https://blayznboardr-dotcom.github.io";
+const corsHeaders={"access-control-allow-origin":allowedOrigin,"access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type","vary":"Origin"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store",...corsHeaders}});
 Deno.serve(async(req)=>{
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders});
   if(req.method!=="POST")return json({error:"Method not allowed"},405);
   if(req.headers.get("origin")!==allowedOrigin)return json({error:"Origin not allowed"},403);
   const auth=req.headers.get("authorization")||"";
