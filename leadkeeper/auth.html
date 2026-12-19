@@ -13,14 +13,14 @@
 </form><button id="reset" class="secondary" type="button">Send password reset email</button>
 <p><small>Supabase may require email confirmation before a new account can sign in.</small></p></div>
 <div id="loggedIn" class="hidden"><p>Signed in as <strong id="currentEmail"></strong>.</p><p class="note">Authentication works, but paid access and cloud lead management are not connected yet.</p><button id="signOut">Sign out</button></div>
-<p id="status" class="status" role="status" aria-live="polite">Loading secure account connection…</p>
+<p id="status" class="status" role="status" aria-live="polite">Loading secure account connection… If this message remains, try disabling browser extensions for this page.</p>
 </section></main><footer>LeadKeeper · Private development preview · No live billing</footer>
 <script type="module">
 const reportError=(e)=>{const el=document.getElementById('status');el.textContent='Account page error: '+(e?.message||String(e))+'. Please refresh or send us this message.';el.className='status error';};
 window.addEventListener('error',e=>reportError(e.error||e.message));
 window.addEventListener('unhandledrejection',e=>reportError(e.reason));
 try {
-const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
 const url='https://uwzacxekjukllifsnyxh.supabase.co';
 const publishableKey='sb_publishable_1Ax2jhFuiiBmNTKW0UzsJA_dIppbo90';
 const supabase=createClient(url,publishableKey,{auth:{flowType:'pkce',autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
@@ -30,10 +30,10 @@ function show(user){$('loggedOut').classList.toggle('hidden',!!user);$('loggedIn
 function credentials(){const email=$('email').value.trim(),password=$('password').value;if(!email||!password)throw Error('Enter an email and password.');return {email,password}}
 async function run(fn){for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=true;status('Working…');try{await fn()}catch(e){status(e.message||'Something went wrong.',true)}finally{for(const id of ['signIn','signUp','reset','signOut'])$(id).disabled=false}}
 $('authForm').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const {error}=await supabase.auth.signInWithPassword(credentials());if(error)throw error;status('Signed in successfully.')}})});
-$('signUp').onclick=()=>run(async()=>{const {email,password}=credentials();const {data,error}=await supabase.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname});if(error)throw error;status(data.session?'Test account created and signed in.':'If this address can register, check your email for a confirmation link.');});
+$('signUp').onclick=()=>{if(!$('authForm').reportValidity())return;run(async()=>{const {email,password}=credentials();const {data,error}=await supabase.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname});if(error)throw error;status(data.session?'Test account created and signed in.':'If this address can register, check your email for a confirmation link.');});};
 $('reset').onclick=()=>run(async()=>{const email=$('email').value.trim();if(!email)throw Error('Enter your email address first.');const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;status('If the address is registered, password reset instructions will be sent.');});
 $('signOut').onclick=()=>run(async()=>{const {error}=await supabase.auth.signOut();if(error)throw error;status('Signed out.');});
 supabase.auth.onAuthStateChange((event,session)=>{show(session?.user);if(event==='PASSWORD_RECOVERY')status('Password recovery link recognized. Password update UI is not implemented yet; do not use this page to complete a reset.',true)});
-const {data,error}=await supabase.auth.getSession();if(error)status(error.message,true);else show(data.session?.user);
+const {data,error}=await supabase.auth.getSession();if(error)status(error.message,true);else {show(data.session?.user);status(data.session?.user?'Account connected. You are signed in.':'Account connection ready. Enter an email and password, then choose Create test account.');}
 } catch(e) { reportError(e); }
 </script></body></html>
