@@ -37,12 +37,13 @@ async function db(method:string,path:string,body?:unknown){
 const statuses=new Set(["incomplete","incomplete_expired","trialing","active","past_due","canceled","unpaid","paused"]);
 function strId(value:unknown):string|null{return typeof value==="string"?value:(value&&typeof value==="object"&&"id" in value&&typeof value.id==="string"?value.id:null)}
 function validUuid(value:unknown):value is string{return typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)}
+// A single entitlement row is retained per user. Reconcile all Stripe subscriptions
+// for the account instead of allowing an old cancellation event to revoke newer access.
 async function syncSubscription(id:string,checkoutUserId?:string){
-  const sub=await stripeGet("subscriptions/"+encodeURIComponent(id));
-  if(!statuses.has(sub.status))throw Error("Unexpected Stripe subscription status");
-  const customerId=strId(sub.customer);
-  const metaUserId=sub.metadata?.supabase_user_id;
-  // Checkout sessions created by LeadKeeper set both subscription metadata and client_reference_id.
+  const changed=await stripeGet("subscriptions/"+encodeURIComponent(id));
+  if(!statuses.has(changed.status))throw Error("Unexpected Stripe subscription status");
+  const customerId=strId(changed.customer);
+  const metaUserId=changed.metadata?.supabase_user_id;
   if(checkoutUserId&&metaUserId&&checkoutUserId!==metaUserId)throw Error("Checkout user mismatch");
   let userId=validUuid(metaUserId)?metaUserId:null;
   if(!userId&&validUuid(checkoutUserId))userId=checkoutUserId;
@@ -50,20 +51,49 @@ async function syncSubscription(id:string,checkoutUserId?:string){
     const rows=await db("GET","subscriptions?select=user_id&stripe_subscription_id=eq."+encodeURIComponent(id)+"&limit=1");
     userId=rows?.[0]?.user_id||null;
   }
-  if(!validUuid(userId))throw Error("No verified account mapping for subscription");
-  const period=sub.current_period_end??sub.items?.data?.[0]?.current_period_end;
-  const row={
+  if(!validUuid(userId)||!customerId)throw Error("No verified account/customer mapping for subscription");
+
+  // Only subscriptions explicitly associated with this account are eligible.
+  // Older Stripe subscriptions without metadata are eligible only if their
+  // ID is already recorded in our database.
+  const previous=await db("GET","subscriptions?select=stripe_subscription_id,stripe_customer_id&user_id=eq."+encodeURIComponent(userId)+"&limit=1");
+  const recordedId=previous?.[0]?.stripe_subscription_id;
+  const recordedCustomer=previous?.[0]?.stripe_customer_id;
+  if(recordedCustomer&&recordedCustomer!==customerId)throw Error("Stripe customer mismatch");
+  if(!validUuid(metaUserId)&&id!==recordedId&&checkoutUserId!==userId)throw Error("Unmapped Stripe subscription");
+
+  const list=await stripeGet("subscriptions?customer="+encodeURIComponent(customerId)+"&status=all&limit=100");
+  if(list.has_more)throw Error("Stripe subscription list requires pagination; refusing incomplete reconciliation");
+  const candidates=(list.data||[]).filter((sub:any)=>
+    strId(sub.customer)===customerId &&
+    (sub.metadata?.supabase_user_id===userId ||
+     (sub.id===recordedId && !sub.metadata?.supabase_user_id) ||
+     (sub.id===id && checkoutUserId===userId))
+  );
+  if(!candidates.some((sub:any)=>sub.id===id))throw Error("Changed subscription not associated with account");
+  const period=(sub:any)=>sub.current_period_end??sub.items?.data?.[0]?.current_period_end;
+  const entitled=(sub:any)=>["active","trialing"].includes(sub.status)&&
+    Number.isFinite(period(sub))&&period(sub)*1000>Date.now();
+  // Prefer an active entitlement with the furthest valid period end.
+  const ranked=[...candidates].sort((a:any,b:any)=>{
+    const aActive=entitled(a)?1:0,bActive=entitled(b)?1:0;
+    if(aActive!==bActive)return bActive-aActive;
+    return (Number(period(b))||0)-(Number(period(a))||0);
+  });
+  const chosen=ranked[0];
+  if(!chosen)throw Error("No mapped subscriptions found");
+  const end=period(chosen);
+  await db("POST","subscriptions?on_conflict=user_id",{
     user_id:userId,
     stripe_customer_id:customerId,
-    stripe_subscription_id:id,
-    status:sub.status,
-    current_period_end:Number.isFinite(period)?new Date(period*1000).toISOString():null,
-    cancel_at_period_end:Boolean(sub.cancel_at_period_end),
+    stripe_subscription_id:chosen.id,
+    status:chosen.status,
+    current_period_end:Number.isFinite(end)?new Date(end*1000).toISOString():null,
+    cancel_at_period_end:Boolean(chosen.cancel_at_period_end),
     updated_at:new Date().toISOString()
-  };
-  // Fetching the current Stripe state makes repeat and out-of-order deliveries safe to reprocess.
-  await db("POST","subscriptions?on_conflict=user_id",row);
+  });
 }
+
 Deno.serve(async(req)=>{
   if(req.method!=="POST")return json({error:"Method not allowed"},405);
   let raw:string;
