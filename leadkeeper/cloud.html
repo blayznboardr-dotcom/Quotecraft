@@ -236,7 +236,23 @@ let activityId=null;
 const activityLabels={call:'Phone call',text:'Text message',email:'Email',meeting:'Meeting',note:'Other note'};
 $('activity-close').onclick=()=>{$('activity-panel').classList.add('hidden');activityId=null;$('activity-form').reset();const target=!$('customer-detail').classList.contains('hidden')?$('detail-activity'):$('search');target.focus()};
 async function showActivity(lead){activityId=lead.id;$('activity-for').textContent=lead.customer_name+' · '+lead.project_name;$('activity-panel').classList.remove('hidden');$('activity-message').textContent='Loading activity…';$('activity-entries').innerHTML='';$('activity-panel').scrollIntoView({behavior:'auto',block:'start'});$('activity-heading').focus();await refreshActivity()}
-async function refreshActivity(){if(!activityId)return;const id=activityId;try{const data=await api('GET','lead_activities?select=id,activity_type,detail,created_at&lead_id=eq.'+encodeURIComponent(id)+'&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=created_at.desc&limit=100');if(activityId!==id)return;$('activity-message').textContent=data.length?data.length+' recorded activities.':'No activity recorded yet.';$('activity-entries').innerHTML=data.map(a=>'<li><strong>'+escapeHTML(activityLabels[a.activity_type]||a.activity_type)+'</strong> <time datetime="'+escapeHTML(a.created_at)+'">'+escapeHTML(new Date(a.created_at).toLocaleString())+'</time><p>'+escapeHTML(a.detail)+'</p></li>').join('')}catch(err){$('activity-message').textContent='Activity history is not available yet. The database setup must be completed. '+err.message}}
+async function refreshActivity(){
+ if(!activityId)return;
+ const id=activityId;
+ try{
+  const data=[];const batchSize=200;
+  for(let offset=0;offset<100000;offset+=batchSize){
+   const page=await api('GET','lead_activities?select=id,activity_type,detail,created_at&lead_id=eq.'+encodeURIComponent(id)+'&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=created_at.desc,id.desc&limit='+batchSize+'&offset='+offset);
+   if(!Array.isArray(page))throw Error('Unexpected activity response.');
+   data.push(...page);
+   if(page.length<batchSize)break;
+   if(offset+batchSize>=100000)throw Error('Activity history exceeds the display limit. Download a cloud backup for a complete copy.');
+  }
+  if(activityId!==id)return;
+  $('activity-message').textContent=data.length?data.length+' recorded activities.':'No activity recorded yet.';
+  $('activity-entries').innerHTML=data.map(a=>'<li><strong>'+escapeHTML(activityLabels[a.activity_type]||a.activity_type)+'</strong> <time datetime="'+escapeHTML(a.created_at)+'">'+escapeHTML(new Date(a.created_at).toLocaleString())+'</time><p>'+escapeHTML(a.detail)+'</p></li>').join('');
+ }catch(err){if(activityId===id)$('activity-message').textContent='Unable to load activity history: '+err.message}
+}
 $('activity-form').onsubmit=async e=>{e.preventDefault();if(busy||!activityId)return;const id=activityId,detail=$('activity-detail').value.trim(),type=$('activity-type').value;if(!detail||!Object.hasOwn(activityLabels,type))return;setBusy(true);$('activity-save').disabled=true;$('activity-message').textContent='Saving activity…';try{await api('POST','lead_activities',{user_id:auth.user.id,lead_id:id,activity_type:type,detail});$('activity-form').reset();await refreshActivity();if(detailId===id)await loadDetailActivity(id)}catch(err){$('activity-message').textContent='Could not save activity: '+err.message}finally{setBusy(false);$('activity-save').disabled=false}};
 function openEditor(lead){editingId=lead.id;$('edit-customer').value=lead.customer_name||'';$('edit-project').value=lead.project_name||'';$('edit-value').value=lead.estimated_value??'';$('edit-notes').value=lead.notes||'';$('edit-phone').value=lead.customer_phone||'';$('edit-email').value=lead.customer_email||'';$('edit-address').value=lead.project_address||'';$('edit-preferred').value=lead.preferred_contact_method||'';$('edit-panel').classList.remove('hidden');$('edit-panel').scrollIntoView({behavior:'auto',block:'start'});$('edit-customer').focus()}
 let editingId=null;
