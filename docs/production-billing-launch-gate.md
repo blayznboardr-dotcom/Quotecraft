@@ -55,3 +55,9 @@ Independent new-account registration is untested because the owner has no spare 
 - [ ] **Rule mismatch:** `has_active_subscription()` allows `current_period_end IS NULL` for active/trialing rows, while webhook entitlement ranking requires a valid future date. Resolve before live billing; assess existing subscriptions and perform negative tests before changing the database function.
 - [ ] **Webhook sandbox guard:** unlike checkout and portal, the deployed webhook does not explicitly reject a non-`sk_test_` Stripe secret. Keep its configuration test-only and add an explicit guard before any live-mode rollout. Never switch credentials as a workaround.
 - [ ] Simulate cancellation-at-period-end, immediate cancellation, payment failure, renewal, duplicate/out-of-order webhooks, and two concurrent subscriptions in an isolated Stripe sandbox before approving live charges.
+
+## Entitlement fail-closed correction applied (2026-12-20)
+- [x] Updated deployed SQL function `public.has_active_subscription()` to require `current_period_end > now()` for `active`/`trialing` statuses. The prior `current_period_end IS NULL` allowance was removed. This aligns the database entitlement rule with the webhook's finite-future-period requirement.
+- [x] Before change: zero active/trialing subscription rows with null period end; four with valid future end. No subscription rows were modified.
+- [x] Read back the function definition and privileges: `anon` cannot execute; `authenticated` can execute. Re-ran Supabase security advisor after change.
+- [ ] Full end-to-end sandbox renewal/cancellation regression testing still required. This SQL function update was applied directly to Supabase and should be captured in the repository's next formal database migration.
