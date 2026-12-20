@@ -14,6 +14,16 @@ for (const path of pages) {
   for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
     if (!/\balt\s*=/i.test(match[0])) { console.error('MISSING ALT', path, match[0].slice(0, 100)); errors++; }
   }
+  // Static controls must have an associated label or accessible name.
+  for (const match of html.matchAll(/<(input|select|textarea)\b[^>]*>/gi)) {
+    const tag = match[0];
+    if (/\btype=["']hidden["']/i.test(tag) || /\baria-label(?:ledby)?\s*=/i.test(tag)) continue;
+    const id = tag.match(/\bid=["']([^"']+)["']/i)?.[1];
+    if (tag.includes("'+") || tag.includes('$' + '{')) continue;
+    if (!id || (!html.includes('for="' + id + '"') && !html.includes("for='" + id + "'"))) {
+      console.error('UNLABELLED CONTROL', path, tag.slice(0, 100)); errors++;
+    }
+  }
   if (!/<html\b[^>]*\blang=/i.test(html)) { console.error('MISSING LANGUAGE', path); errors++; }
   if (!/<title\b/i.test(html)) { console.error('MISSING TITLE', path); errors++; }
 }
