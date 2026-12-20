@@ -61,3 +61,8 @@ Independent new-account registration is untested because the owner has no spare 
 - [x] Before change: zero active/trialing subscription rows with null period end; four with valid future end. No subscription rows were modified.
 - [x] Read back the function definition and privileges: `anon` cannot execute; `authenticated` can execute. Re-ran Supabase security advisor after change.
 - [ ] Full end-to-end sandbox renewal/cancellation regression testing still required. This SQL function update was applied directly to Supabase and should be captured in the repository's next formal database migration.
+
+## Sandbox webhook guard deployed (2026-12-20)
+- [x] Deployed `hyper-responder` Edge Function **v8** with a fail-closed check requiring `STRIPE_SECRET_KEY` to start with `sk_test_` before webhook processing. This endpoint remains intentionally sandbox-only.
+- [x] Fetched deployed v8 source to verify the guard is present and `verify_jwt=false` remains set for Stripe-signed webhooks.
+- [ ] Stripe-signed end-to-end webhook delivery and cancellation/renewal scenarios still need sandbox testing. A source/deployment check alone does not verify live event delivery.
