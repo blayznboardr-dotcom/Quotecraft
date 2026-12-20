@@ -26,3 +26,12 @@ Do not change or delete sandbox keys/functions during preparation. Keep live bil
 
 ## Known constraints
 Independent new-account registration is untested because the owner has no spare email address; do not request another one. Reminder email delivery remains disabled. A prior direct cloud URL returned a custom 404 once, although the account-to-cloud flow subsequently worked. Backup download works; restore is not available.
+
+## Security review checkpoint (2026-12-20)
+- [x] Confirmed RLS enabled on all 13 `public` application tables. The `anon` role has no direct SELECT grant on any of them. This is a configuration check, **not** a substitute for cross-account penetration testing.
+- [x] Five internal-only tables (`email_smoke_tests`, `follow_up_digest_deliveries`, `leadclinch_chat_quota`, `resend_fixed_recipient_test`, `stripe_webhook_events`) have no direct SELECT grant for `authenticated` or `anon`. The Supabase informational “RLS enabled no policy” findings are expected under this design; do not add permissive policies just to silence them.
+- [x] Reviewed `public.accept_leadclinch_terms`: `anon` cannot execute; `authenticated` can execute; function checks `auth.uid()`, restricts agreement versions and contexts, sets empty search path, and inserts only the caller's user ID. The elevated SECURITY DEFINER warning remains and warrants re-review after any function change.
+- [ ] Supabase leaked-password protection is disabled. Official Supabase documentation states that this feature is available on **Pro and above**. Decide on plan/enablement before public launch; do not assume a plan upgrade has been approved. See https://supabase.com/docs/guides/auth/password-security .
+- [ ] Perform authorized two-account negative tests for customer-data isolation, including direct REST requests and ID substitution. The owner currently has no spare test email; use an approved test setup rather than requesting a new personal email.
+- [ ] Independently review session expiry, rate limits, account recovery, and end-to-end billing entitlement changes before launch.
+
