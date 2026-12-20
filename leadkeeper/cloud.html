@@ -124,7 +124,7 @@ try{
 const rows=await api('POST','rpc/set_reminder_preferences',{p_enabled:enabled,p_time_zone:zone});
 if(!Array.isArray(rows)||rows.length!==1||rows[0].enabled!==enabled||rows[0].time_zone!==zone)throw Error('Preference save could not be verified.');
 reminderMessage('Saved: daily reminders '+(enabled?'on':'off')+'. Live delivery remains disabled.');
-}catch(err){reminderMessage('Could not confirm the save. Refresh to verify your saved preference.',true)}
+}catch(err){reminderPreferencesVerified=false;reminderMessage('Could not confirm the save. Refresh the page to verify your saved preference before making another change.',true)}
 finally{reminderSaving=false;$('reminder-enabled').disabled=false;$('reminder-zone').disabled=false;$('reminder-save').disabled=!reminderPreferencesVerified}
 };
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
