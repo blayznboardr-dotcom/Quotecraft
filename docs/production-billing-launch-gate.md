@@ -42,3 +42,8 @@ Independent new-account registration is untested because the owner has no spare 
 - [x] `subscriptions` and `billing_entitlements` expose owner-filtered SELECT policies only; the `authenticated` role has SELECT but no INSERT/UPDATE/DELETE grants on either table.
 - [x] `legal_acceptances` has owner-filtered SELECT; signed-in clients have no direct INSERT grant, with consent recorded via a guarded RPC.
 - [ ] These are source-policy and grant checks, **not** a substitute for an independent authenticated cross-account attack test.
+
+## Subscription entitlement edge case (2026-12-20)
+- [x] Inspected `public.has_active_subscription()`: it requires the caller's `auth.uid()` and status `active` or `trialing`, but also permits `current_period_end IS NULL`.
+- [x] Read-only inspection of sandbox `subscriptions`: four active rows, **zero** missing `current_period_end`, and **zero** with a past period end. No currently observed row triggers the null-date branch.
+- [ ] Before enabling real billing, determine whether a missing period end should ever confer access. Test Stripe webhook transitions, incomplete/malformed period data, cancellation, and payment failures. Consider fail-closed behavior for null dates only after confirming expected Stripe semantics and migration impact. No entitlement function or subscription records were changed during this review.
