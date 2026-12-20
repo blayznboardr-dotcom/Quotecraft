@@ -73,7 +73,21 @@ async function checkSubscriptionConsent(){if(!auth?.user?.id||!subscriptionActiv
 function setBusy(v){busy=v;$('confirm-current-terms').disabled=v||!auth?.user?.id||!billingVerified||!subscriptionActive||subscriptionConsentRecorded;$('add').disabled=v;$('reload').disabled=v||!auth?.user?.id;$('checkout').disabled=v||!billingVerified||!auth?.user?.id||subscriptionActive;$('manage-billing').disabled=v||!billingVerified||!subscriptionActive;$('export-inquiries').disabled=v||!auth?.user?.id}
 function saveAuth(s){auth=s;try{if(s)localStorage.setItem(SESSION,JSON.stringify(s));else localStorage.removeItem(SESSION)}catch{}}
 async function fetchJSON(url,options={}){const {timeoutMs=15000,...requestOptions}=options;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);try{const r=await fetch(url,{...requestOptions,signal:controller.signal});const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{throw Error('Unexpected server response (HTTP '+r.status+').')}if(!r.ok){const error=Error(data?.message||data?.msg||data?.error_description||data?.error||'HTTP '+r.status);error.code=data?.code;throw error}return data}catch(e){if(e.name==='AbortError')throw Error('Connection timed out.');throw e}finally{clearTimeout(timeout)}}
-async function ensureAuth(){if(!auth?.refresh_token||!auth?.user?.id)throw Error('Sign in on the account page first.');if(auth.expires_at&&auth.expires_at*1000>Date.now()+60000)return;const data=await fetchJSON(BASE+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:auth.refresh_token})});if(!data.access_token||!data.user)throw Error('Unable to renew sign-in. Please sign in again.');saveAuth(data)}
+let refreshAuthPromise=null;
+async function ensureAuth(){
+ if(!auth?.refresh_token||!auth?.user?.id)throw Error('Sign in on the account page first.');
+ if(refreshAuthPromise)return refreshAuthPromise;
+ if(auth.expires_at&&auth.expires_at*1000>Date.now()+60000)return;
+ const currentUser=auth.user.id;
+ const refreshToken=auth.refresh_token;
+ refreshAuthPromise=(async()=>{
+  const data=await fetchJSON(BASE+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshToken})});
+  if(!data.access_token||!data.refresh_token||data.user?.id!==currentUser)throw Error('Unable to renew sign-in. Please sign in again.');
+  if(auth?.user?.id!==currentUser||auth.refresh_token!==refreshToken)throw Error('Account session changed during renewal. Please reload.');
+  saveAuth(data);
+ })();
+ try{await refreshAuthPromise}finally{refreshAuthPromise=null}
+}
 async function api(method,path,body){await ensureAuth();const headers={apikey:KEY,Authorization:'Bearer '+auth.access_token,Accept:'application/json'};if(body!==undefined){headers['Content-Type']='application/json';headers.Prefer='return=representation'}else if(method==='DELETE'){headers.Prefer='return=representation'}return fetchJSON(BASE+'/rest/v1/'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})})}
 let reminderSaving=false;
 function reminderMessage(text,error=false){$('reminder-result').textContent=text;$('reminder-result').className='status '+(error?'error':'success')}
