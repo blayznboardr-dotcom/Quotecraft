@@ -65,7 +65,7 @@ function setContactAvailable(available){contactAvailable=available;for(const pre
 function contactPayload(prefix=''){if(!contactAvailable)return {};return {customer_phone:$(prefix+'phone').value.trim()||null,customer_email:$(prefix+'email').value.trim()||null,project_address:$(prefix+'address').value.trim()||null,preferred_contact_method:$(prefix+'preferred').value||null}}
 function contactLink(type,value){if(!value)return 'Not set';const shown=escapeHTML(value);if(type==='phone'){const normalized=String(value).replace(/[\s().-]/g,'');return /^\+?\d{3,20}$/.test(normalized)?'<a href="tel:'+normalized+'">'+shown+'</a>':shown}if(type==='email'&&/^[^\s@]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]+$/.test(String(value)))return '<a href="mailto:'+escapeHTML(encodeURIComponent(value).replace(/%40/g,'@'))+'">'+shown+'</a>';return shown}
 
-const statuses={new:'New',contacted:'Contacted',estimate_sent:'Estimate sent',follow_up:'Follow up',won:'Won',lost:'Lost'};
+const statuses={new:'New',contacted:'Contacted',estimate_sent:'Estimate sent',follow_up:'Follow up',won:'Won',lost:'Lost',closed:'Closed',completed:'Completed'};
 function message(s,error=false){$('message').textContent=s;$('message').className='status '+(error?'error':'success')}
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let subscriptionActive=false;
@@ -109,7 +109,7 @@ finally{reminderSaving=false;$('reminder-enabled').disabled=false;$('reminder-zo
 };
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function render(){
-const open=records.filter(l=>!['won','lost'].includes(l.status));
+const open=records.filter(l=>!['won','lost','closed','completed'].includes(l.status));
 const due=open.filter(l=>l.follow_up_date&&l.follow_up_date<=today());
 const current=today();const upcomingLimit=new Date();upcomingLimit.setDate(upcomingLimit.getDate()+7);const until=upcomingLimit.getFullYear()+'-'+String(upcomingLimit.getMonth()+1).padStart(2,'0')+'-'+String(upcomingLimit.getDate()).padStart(2,'0');
 const unscheduled=open.filter(l=>!l.follow_up_date);const dated=open.filter(l=>l.follow_up_date);const overdue=dated.filter(l=>l.follow_up_date<current),dueToday=dated.filter(l=>l.follow_up_date===current),upcoming=dated.filter(l=>l.follow_up_date>current&&l.follow_up_date<=until);
@@ -123,7 +123,7 @@ $('metric-due').textContent=due.length;
 $('metric-won').textContent=records.filter(l=>l.status==='won').length;
 $('metric-value').textContent=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(open.reduce((sum,l)=>sum+(Number(l.estimated_value)||0),0));
 const q=$('search').value.trim().toLowerCase(),f=$('filter').value;
-const filtered=records.filter(l=>(!q||[l.customer_name,l.project_name,l.notes].some(s=>String(s||'').toLowerCase().includes(q)))&&(f==='all'||(f==='open'&&!['won','lost'].includes(l.status))||(f==='due'&&due.some(d=>d.id===l.id))||(f==='unscheduled'&&unscheduled.some(d=>d.id===l.id))||l.status===f));
+const filtered=records.filter(l=>(!q||[l.customer_name,l.project_name,l.notes].some(s=>String(s||'').toLowerCase().includes(q)))&&(f==='all'||(f==='open'&&!['won','lost','closed','completed'].includes(l.status))||(f==='due'&&due.some(d=>d.id===l.id))||(f==='unscheduled'&&unscheduled.some(d=>d.id===l.id))||l.status===f));
 const sorted=[...filtered].sort((a,b)=>(a.follow_up_date||'9999').localeCompare(b.follow_up_date||'9999'));
 $('rows').innerHTML=sorted.map(l=>'<tr><td data-label="Customer / project"><strong>'+escapeHTML(l.customer_name)+'</strong><div>'+escapeHTML(l.project_name)+'</div><small>'+escapeHTML(l.notes)+'</small></td><td data-label="Status"><span class="tag">'+escapeHTML(statuses[l.status]||l.status)+'</span></td><td data-label="Follow-up"><label for="followup-'+escapeHTML(l.id)+'">Follow-up date</label><input type="date" data-action="followup" data-id="'+escapeHTML(l.id)+'" id="followup-'+escapeHTML(l.id)+'" value="'+escapeHTML(l.follow_up_date||'')+'" aria-label="Follow-up date for '+escapeHTML(l.customer_name)+'"></td><td data-label="Value">'+((l.estimated_value!==null&&l.estimated_value!==undefined)?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(l.estimated_value)) :'—')+'</td><td data-label="Actions" class="actions"><label for="status-'+escapeHTML(l.id)+'">Update status</label><select data-action="status" data-id="'+escapeHTML(l.id)+'" id="status-'+escapeHTML(l.id)+'">'+Object.entries(statuses).map(([key,label])=>'<option value="'+key+'" '+(l.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select><button class="secondary" data-action="detail" data-id="'+escapeHTML(l.id)+'">View details</button><button class="secondary" data-action="delete" data-id="'+escapeHTML(l.id)+'">Delete</button></td></tr>').join('')||'<tr><td colspan="5" class="empty">No matching inquiries.</td></tr>';
 }
