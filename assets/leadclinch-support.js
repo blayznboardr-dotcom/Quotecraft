@@ -25,28 +25,43 @@ return {answer:'I don’t have a confirmed answer for that. You can ask another 
 const host=document.createElement('leadclinch-support');
 document.body.append(host);
 const root=host.attachShadow({mode:'open'});
-const css=document.createElement('link');css.rel='stylesheet';css.href=url('assets/leadclinch-support.css?v=1');root.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=url('assets/leadclinch-support.css?v=2');root.append(css);
 const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
 const launcher=node('button','launcher','Support chat');launcher.type='button';launcher.setAttribute('aria-expanded','false');launcher.setAttribute('aria-controls','lc-chat-panel');root.append(launcher);
 const panel=node('section','panel');panel.id='lc-chat-panel';panel.hidden=true;panel.setAttribute('role','region');panel.setAttribute('aria-labelledby','lc-chat-heading');root.append(panel);
 const header=node('div','chat-header');const headText=node('div');const title=node('h2','','LeadClinch support');title.id='lc-chat-heading';headText.append(title,node('p','','Automated help • Available anytime'));const close=node('button','close','Close');close.type='button';header.append(headText,close);panel.append(header);
 const log=node('div','chat-log');log.setAttribute('role','log');log.setAttribute('aria-live','polite');log.setAttribute('aria-label','Conversation');log.setAttribute('tabindex','0');panel.append(log);
 const recent=[];
-let lastEntry='';
+let lastEntry='', aiPrevious='', busy=false, revision=0;
 function msg(who,txt,links=[]){const bubble=node('div','message '+(who==='You'?'user':'assistant'));bubble.append(node('div','speaker',who),node('p','',txt));if(links.length){const actions=node('div','answer-links');for(const [label,path] of links){const a=node('a','',label);a.href=url(path);actions.append(a);}bubble.append(actions);}log.append(bubble);log.scrollTop=log.scrollHeight;}
 msg('LeadClinch','Hi! I can answer common product, account and preview questions. For personal troubleshooting, email our support team.');
 const chips=node('div','topics');chips.setAttribute('aria-label','Suggested questions');
 for(const t of topics.slice(0,6)){const b=node('button','topic',t.label);b.type='button';b.addEventListener('click',()=>ask(t.label,t));chips.append(b);}panel.append(chips);
 const form=node('form','composer');const label=node('label','sr','Ask a support question');label.htmlFor='lc-question';const input=node('input');input.id='lc-question';input.type='text';input.maxLength=500;input.placeholder='Type your question…';input.required=true;input.autocomplete='off';const send=node('button','send','Send');send.type='submit';form.append(label,input,send);panel.append(form);
-const privacy=node('p','privacy','Do not enter passwords, card details or private customer information. Messages stay in this chat until you choose to email support.');panel.append(privacy);
+const opt=node('label','ai-opt');const consent=node('input');consent.type='checkbox';opt.append(consent,document.createTextNode('Use AI answers (optional)'));panel.append(opt);const privacy=node('p','privacy','Do not enter passwords, card details or private customer information. AI answers send your question to Groq and can make mistakes.');const policy=node('a','',' Privacy');policy.href=url('privacy.html');privacy.append(policy);panel.append(privacy);consent.addEventListener('change',()=>{aiPrevious='';});
 const handoff=node('div','handoff');const email=node('button','email','Email support');email.type='button';const clear=node('button','clear','Clear chat');clear.type='button';handoff.append(email,clear);panel.append(handoff);
-function ask(q,topic){q=q.trim();if(!q)return;lastEntry=q;recent.push(q);if(recent.length>8)recent.shift();msg('You',q);const result=topic||answerFor(q);msg('LeadClinch',result.answer,result.links||[]);input.value='';}
+const privatePattern=/(?:\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b(?:\d[ -]?){10,19}\b|\b(?:sk|gsk|pk|whsec)_[A-Za-z0-9_-]{10,}\b|\b(?:password|passcode|api key|token|security code)\s*[:=]\s*\S+)/i;
+async function ask(q,topic){
+q=q.trim();if(!q||busy)return;lastEntry=q;recent.push(q);if(recent.length>8)recent.shift();msg('You',q);input.value='';
+const result=topic||answerFor(q);
+if(privatePattern.test(q)){msg('LeadClinch','For your privacy, please do not send contact details, credentials or payment information in chat. Use Clear chat to remove it and ask again using only a general description.');return;}
+if(topic||!consent.checked||result.id==='security'){msg('LeadClinch',result.answer,result.links||[]);if(consent.checked)aiPrevious=q;return;}
+busy=true;const n=revision;send.disabled=true;send.textContent='Wait…';const prior=aiPrevious;aiPrevious=q;
+try{
+const res=await fetch('https://uwzacxekjukllifsnyxh.supabase.co/functions/v1/leadclinch-support-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,previous:prior,consent:true}),signal:AbortSignal.timeout(15000)});
+if(!res.ok)throw Error('unavailable');
+const data=await res.json();
+if(typeof data.answer!=='string'||!data.answer.trim())throw Error('unavailable');
+if(n===revision)msg('LeadClinch AI',data.answer,result.links||[]);
+}catch{if(n===revision){msg('LeadClinch','AI answers are temporarily unavailable. Here is the verified help information: '+result.answer,result.links||[]);}}
+finally{if(n===revision){busy=false;send.disabled=false;send.textContent='Send';}}
+}
 form.addEventListener('submit',e=>{e.preventDefault();ask(input.value);input.focus();});
 function open(){panel.hidden=false;launcher.setAttribute('aria-expanded','true');launcher.hidden=true;input.focus();log.scrollTop=log.scrollHeight;}
 function hide(){panel.hidden=true;launcher.hidden=false;launcher.setAttribute('aria-expanded','false');launcher.focus();}
 launcher.addEventListener('click',open);close.addEventListener('click',hide);
 root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();hide();}});
 document.querySelectorAll('[data-lc-support-open]').forEach(b=>b.addEventListener('click',open));
-clear.addEventListener('click',()=>{recent.length=0;lastEntry='';log.replaceChildren();msg('LeadClinch','Chat cleared. What can I help you with?');input.value='';input.focus();});
+clear.addEventListener('click',()=>{recent.length=0;lastEntry='';aiPrevious='';revision++;busy=false;send.disabled=false;send.textContent='Send';log.replaceChildren();msg('LeadClinch','Chat cleared. What can I help you with?');input.value='';input.focus();});
 email.addEventListener('click',()=>{const q=lastEntry?'\n\nMy question or issue:\n'+lastEntry:'';const body='Hello LeadClinch Support,\n\nI need help with LeadClinch.'+q+'\n\nPage: '+location.pathname+'\n\nWhat I tried / non-sensitive error message:\n\nPlease reply to this email.\n';location.href='mailto:support@leadclinch.com?subject='+encodeURIComponent('LeadClinch support request')+'&body='+encodeURIComponent(body);msg('LeadClinch','Your email app should open with a draft. Review it, remove any private details, and send it to support@leadclinch.com. If no mail app opens, compose an email to that address in your preferred mail service.');});
 })();
