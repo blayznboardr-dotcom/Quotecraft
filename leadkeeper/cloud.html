@@ -177,7 +177,36 @@ async function exportCloudBackup(){
  finally{button.disabled=!subscriptionActive||busy}
 }
 $('export-inquiries').addEventListener('click',exportCloudBackup);
-async function load(){if(busy)return;setBusy(true);message('Loading cloud records…');try{const base='leads?select=id,user_id,customer_name,project_name,notes,status,follow_up_date,estimated_value',tail='&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=created_at.desc&limit=200';let data;try{data=await api('GET',base+','+contactColumns+tail);setContactAvailable(true)}catch(err){if(!['42703','PGRST204'].includes(err.code)||!contactColumns.split(',').some(name=>err.message.includes(name)))throw err;setContactAvailable(false);data=await api('GET',base+tail)}if(!Array.isArray(data))throw Error('Unexpected leads response.');records=data;render();message('Cloud connection successful. '+records.length+' record(s) loaded.'+(contactAvailable?'':' Contact information is pending database setup.'))}catch(e){records=[];setContactAvailable(false);render();closeDetails();closeEditor();message('Unable to load inquiries: '+e.message+'. Previously loaded records have been hidden to avoid showing stale information.',true)}finally{setBusy(false)}}
+async function load(){
+ if(busy)return;
+ setBusy(true);message('Loading cloud records…');
+ try{
+  const base='leads?select=id,user_id,customer_name,project_name,notes,status,follow_up_date,estimated_value';
+  const tail='&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=created_at.desc,id.desc';
+  const batchSize=200;
+  async function fetchPages(columns){
+   const all=[];
+   for(let offset=0;offset<100000;offset+=batchSize){
+    const page=await api('GET',base+columns+tail+'&limit='+batchSize+'&offset='+offset);
+    if(!Array.isArray(page))throw Error('Unexpected leads response.');
+    all.push(...page);
+    if(page.length<batchSize)return all;
+   }
+   throw Error('Too many inquiries to display. Please contact support.');
+  }
+  let data;
+  try{data=await fetchPages(','+contactColumns);setContactAvailable(true)}
+  catch(err){
+   if(!['42703','PGRST204'].includes(err.code)||!contactColumns.split(',').some(name=>err.message.includes(name)))throw err;
+   setContactAvailable(false);data=await fetchPages('');
+  }
+  records=data;render();
+  message('Cloud connection successful. '+records.length+' record(s) loaded.'+(contactAvailable?'':' Contact information is pending database setup.'));
+ }catch(e){
+  records=[];setContactAvailable(false);render();closeDetails();closeEditor();
+  message('Unable to load inquiries: '+e.message+'. Previously loaded records have been hidden to avoid showing stale information.',true);
+ }finally{setBusy(false)}
+}
 $('security-test').addEventListener('click',async()=>{const button=$('security-test'),output=$('security-test-result');button.disabled=true;output.textContent='Checking direct Supabase access…';try{await ensureAuth();const response=await fetchJSON(BASE+'/rest/v1/leads?select=id&limit=1000',{headers:{apikey:KEY,Authorization:'Bearer '+auth.access_token,Accept:'application/json'}});if(!Array.isArray(response))throw Error('Unexpected API response.');const count=response.length;output.textContent='Direct API result: HTTP 200. Accessible inquiries: '+count+'. '+(count===0?'No inquiries returned for this account.':'Inquiries are accessible to this account.');}catch(error){output.textContent='Direct API test error: '+error.message;}finally{button.disabled=false}});
 $('security-target-test').onclick=async()=>{const b=$('security-target-test'),o=$('security-target-result'),name=$('security-target-name').value.trim();if(!name){o.textContent='Enter a known fictional customer name.';return}b.disabled=true;o.textContent='Checking direct database access…';try{await ensureAuth();const query='leads?select=id,user_id&customer_name=eq.'+encodeURIComponent(name)+'&limit=1000';const rows=await api('GET',query);if(!Array.isArray(rows))throw Error('Unexpected response');const foreign=rows.filter(r=>r.user_id!==auth.user.id);o.textContent=foreign.length?'FAIL: Foreign customer records are accessible.':rows.length?'No foreign records returned; matching own records exist.':'No matching records accessible. If this exact customer exists in another active account, this supports read isolation for that customer. This does not test write permissions or activity history.'}catch(e){o.textContent='Test inconclusive: '+e.message}finally{b.disabled=false}};
 const probeKey='leadkeeper-sandbox-disposable-probe';
