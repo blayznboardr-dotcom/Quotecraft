@@ -28,4 +28,5 @@ $('import').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e
 function loadSamples(){if(leads.length&&!confirm('Replace your current data with sample inquiries?'))return;leads=[{id:crypto.randomUUID(),name:'Sample kitchen project',service:'Cabinet installation',status:'quoted',date:today(),value:3200,notes:'Waiting for customer decision'},{id:crypto.randomUUID(),name:'Sample bathroom project',service:'Tile replacement',status:'new',date:today(),value:1800,notes:'Needs initial response'}];persist();render();announce('Two sample projects loaded. Try a status change or follow-up reschedule.')} $('demo').onclick=loadSamples;$('demo-start').onclick=loadSamples;
 $('clear').onclick=()=>{if(confirm('Permanently clear all local inquiries?')){leads=[];persist();render();announce('Local demo inquiries cleared.')}};
 try{const d=JSON.parse(localStorage.getItem(key));if(Array.isArray(d))leads=d}catch{}render();
-</script></body></html>
+</script><script defer src="../assets/leadclinch-support.js?v=1"></script>
+</body></html>
