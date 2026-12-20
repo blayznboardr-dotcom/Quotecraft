@@ -1,6 +1,6 @@
-# LeadKeeper subscription integration (development scaffold)
+# LeadClinch subscription integration (development scaffold)
 
-The public GitHub Pages site is a **preview**, not a production CRM. Stripe sandbox checkout has been tested manually. A payment link alone does not create a LeadKeeper account.
+The public GitHub Pages site is a **preview**, not a production CRM. Stripe sandbox checkout has been tested manually. A payment link alone does not create a LeadClinch account.
 
 ## Production requirements
 1. Host a backend on a service supporting HTTPS, environment variables, and persistent storage. GitHub Pages cannot receive Stripe webhooks or safely store API secrets.
@@ -20,10 +20,11 @@ The public GitHub Pages site is a **preview**, not a production CRM. Stripe sand
 - Do not attach a real checkout link to the public preview until the paid service is operational.
 
 ## Current state
-- Marketing page: `leadkeeper/index.html`.
+- Marketing page: `index.html` at `https://leadclinch.com/`; the legacy `leadkeeper/index.html` redirects to it.
 - Interactive local-only demo: `leadkeeper/app.html`.
-- Stripe product: LeadKeeper Monthly, $79/month, currently verified only in **sandbox**.
-- Real account provisioning and welcome email delivery: **not implemented**.
+- Stripe product: LeadKeeper Monthly (legacy sandbox product name), $79/month. Do not change live billing settings; update the sandbox product display name separately.
+- Existing test account sign-in and sandbox subscription access have been verified on the new domain. Welcome and scheduled reminder email delivery are not implemented.
+- Checkout function source now supports `https://leadclinch.com` and the previous GitHub origin. **It must be redeployed to the existing sandbox function before testing checkout and the updated return URLs.** Do not create a duplicate production function.
 
-## Next integration decision
-Choose a backend/auth/database platform and deploy it before connecting the Stripe webhook. A reasonable low-upfront-cost stack is Supabase Auth + Postgres and an HTTPS serverless endpoint, subject to the platform's current pricing and limits. Do not hardcode the provider into the demo before setup is authorized.
+## Next integration steps
+Redeploy the sandbox checkout function under its existing deployed name, verify the Stripe sandbox product name and exact success/cancel routes, and verify password reset and confirmation links on the new domain. Configure a verified email sender before enabling follow-up reminders.

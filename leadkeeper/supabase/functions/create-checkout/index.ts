@@ -1,14 +1,22 @@
-// LeadKeeper: authenticated Stripe Checkout session creator (sandbox).
+// LeadClinch: authenticated Stripe Checkout session creator (sandbox).
 // Deploy as Supabase Edge Function "create-checkout". Auth is verified in this code.
 // Required secrets: STRIPE_SECRET_KEY (sk_test_...), STRIPE_PRICE_ID (price_...).
 // SUPABASE_URL and SUPABASE_ANON_KEY are provided by Supabase.
-const allowedOrigin="https://blayznboardr-dotcom.github.io";
-const corsHeaders={"access-control-allow-origin":allowedOrigin,"access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type","vary":"Origin"};
-const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store",...corsHeaders}});
+const returnPages: Readonly<Record<string,string>> = Object.freeze({
+  "https://leadclinch.com":"https://leadclinch.com/leadkeeper/cloud.html",
+  "https://www.leadclinch.com":"https://leadclinch.com/leadkeeper/cloud.html",
+  "https://blayznboardr-dotcom.github.io":"https://blayznboardr-dotcom.github.io/Quotecraft/leadkeeper/cloud.html"
+});
 Deno.serve(async(req)=>{
+  const origin=req.headers.get("origin")||"";
+  const allowed=Object.hasOwn(returnPages,origin);
+  const corsHeaders: Record<string,string> = {"vary":"Origin"};
+  if(allowed)Object.assign(corsHeaders,{"access-control-allow-origin":origin,"access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, content-type"});
+  const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store",...corsHeaders}});
+  if(!allowed)return json({error:"Origin not allowed"},403);
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders});
   if(req.method!=="POST")return json({error:"Method not allowed"},405);
-  if(req.headers.get("origin")!==allowedOrigin)return json({error:"Origin not allowed"},403);
+  const returnPage=returnPages[origin];
   const auth=req.headers.get("authorization")||"";
   if(!/^Bearer\s+\S+$/.test(auth))return json({error:"Sign in required"},401);
   const supabaseUrl=Deno.env.get("SUPABASE_URL");
@@ -30,8 +38,8 @@ Deno.serve(async(req)=>{
       "subscription_data[metadata][supabase_user_id]":user.id,
       "metadata[supabase_user_id]":user.id,
       customer_email:user.email,
-      success_url:"https://blayznboardr-dotcom.github.io/Quotecraft/leadkeeper/cloud.html?checkout=success",
-      cancel_url:"https://blayznboardr-dotcom.github.io/Quotecraft/leadkeeper/cloud.html?checkout=cancel"
+      success_url:returnPage+"?checkout=success",
+      cancel_url:returnPage+"?checkout=cancel"
     });
     const checkout=await fetch("https://api.stripe.com/v1/checkout/sessions",{
       method:"POST",headers:{authorization:"Bearer "+stripeKey,"content-type":"application/x-www-form-urlencoded"},body
