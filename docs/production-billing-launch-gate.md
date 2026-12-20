@@ -1,0 +1,28 @@
+# LeadClinch production billing launch gate
+
+Status: **NOT APPROVED FOR LIVE CHARGES**. Keep the existing Stripe sandbox functions and test subscriptions intact. This is an internal operator checklist, not customer-facing copy.
+
+## Verified in deployed Supabase function source (2026-12-20)
+- `create-checkou` v9 rejects keys that do not begin with `sk_test_`, authenticates the caller with Supabase Auth, checks current Terms (2026-12-20) and Privacy Policy (2026-12-19) subscription acceptance, and creates a Stripe subscription checkout session.
+- `leadclinch-billing-portal` v5 requires a `sk_test_` key and checks the authenticated user's Stripe customer/subscription association.
+- `hyper-responder` sandbox webhook validates Stripe's signature. Its production behavior has **not** been tested.
+- Cloud UI explicitly identifies Stripe sandbox. A working test subscription, portal opening, and cloud inquiry access were manually verified by the owner. No live payments were verified.
+
+## Must complete BEFORE enabling production payments
+- [ ] Confirm the legal business name, billing contact, tax/business information, and public support details in Stripe.
+- [ ] Have a qualified reviewer approve Terms, Privacy Policy, refund/cancellation language, and applicable sales-tax treatment. Update acceptance versioning if legal text changes.
+- [ ] Set up a Stripe **live** recurring product and price; verify the intended amount, interval, currency, and any trial policy. Do not reuse the sandbox price ID.
+- [ ] Configure live Stripe webhook destination, separate `whsec_` signing secret, and required events; test duplicate, out-of-order, delayed, and failed webhook delivery.
+- [ ] Build and review **separate production billing functions/configuration** with explicit live-mode safeguards. Do not replace `sk_test_` with `sk_live_` in existing sandbox functions as a shortcut.
+- [ ] Validate that checkout, portal, and webhook use the same mode and correct Stripe customer ID. Verify no sandbox subscriptions grant live entitlement and vice versa.
+- [ ] Verify subscription authorization after purchase, cancellation at period end, renewal, failed payment, refund/dispute, and subscription expiration. Check database ownership/RLS and idempotency.
+- [ ] Test live payment flow with a controlled authorized transaction and refund; inspect Stripe, Supabase, receipts, and user experience. Obtain owner's explicit approval before any real charge.
+- [ ] Confirm support escalation, cancellation/refund process, error monitoring, and rollback steps.
+- [ ] Complete browser/keyboard/screen-reader regression checks and verify deployed GitHub version, direct URLs, and DNS/routing.
+- [ ] Obtain explicit owner approval for the final switch to live charges.
+
+## Rollback
+Do not change or delete sandbox keys/functions during preparation. Keep live billing disabled until verified. If production activation fails, disable new live checkout immediately, preserve webhook event records, reconcile Stripe and Supabase state, and communicate with affected customers.
+
+## Known constraints
+Independent new-account registration is untested because the owner has no spare email address; do not request another one. Reminder email delivery remains disabled. A prior direct cloud URL returned a custom 404 once, although the account-to-cloud flow subsequently worked. Backup download works; restore is not available.
