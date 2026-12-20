@@ -1,21 +1,25 @@
-/* LeadClinch — charcoal, midnight teal and warm brass.
+/* LeadClinch — midnight navy, slate and electric blue.
    Screen-only: the original printable demo styles remain intact. */
 :root {
   color-scheme: dark;
-  --lc-bg: #111b1d;
-  --lc-panel: #1c2c2d;
-  --lc-raised: #263839;
-  --lc-field: #101d20;
-  --lc-text: #f5f2eb;
-  --lc-muted: #bfcac5;
-  --lc-line: #435856;
-  --lc-input-line: #7a918c;
-  --lc-amber: #f4b860;
-  --lc-amber-hover: #ffd08c;
-  --lc-amber-ink: #20180d;
-  --lc-mint: #91dcc4;
+  --lc-bg: #101827;
+  --lc-panel: #1e293b;
+  --lc-raised: #29384e;
+  --lc-field: #111c2e;
+  --lc-text: #f1f5f9;
+  --lc-muted: #bbc9dc;
+  --lc-line: #41536e;
+  --lc-input-line: #8093b0;
+  --lc-accent: #78a7ff;
+  --lc-action: #4c8bff;
+  --lc-success: #a7e7c6;
+  /* Legacy names retained for existing public and workspace styles. */
+  --lc-amber: var(--lc-accent);
+  --lc-amber-hover: #78a7ff;
+  --lc-amber-ink: #071426;
+  --lc-mint: #9bbeff;
   --lc-red: #ffb2a5;
-  --lc-focus: #ffd18a;
+  --lc-focus: #a4c9ff;
 }
 html,body {background:var(--lc-bg);color:var(--lc-text)}
 body {overflow-wrap:anywhere}
@@ -23,59 +27,59 @@ a {color:var(--lc-mint)}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible {
   outline:3px solid var(--lc-focus);outline-offset:4px
 }
-::selection {background:var(--lc-amber);color:var(--lc-amber-ink)}
+::selection {background:var(--lc-action);color:var(--lc-amber-ink)}
 /* Public landing page */
 .lc-home {
-  --ink:var(--lc-text);--muted:var(--lc-muted);--deep:#0c2022;
+  --ink:var(--lc-text);--muted:var(--lc-muted);--deep:#0c1524;
   --teal:var(--lc-amber);--mint:var(--lc-mint);
   --cream:var(--lc-bg);--paper:var(--lc-panel);--line:var(--lc-line);
 }
-.lc-home .site-header {background:#0c1719;border-color:#344747}
+.lc-home .site-header {background:#0d1523;border-color:#34445f}
 .lc-home .nav {min-height:76px}
 .lc-home .brand {color:var(--lc-text)}
 .lc-home .brand span span {color:var(--lc-amber)}
 .lc-home .navlinks a:not(.button) {color:var(--lc-text)}
 .lc-home .button,.lc-home .button.light {
-  background:var(--lc-amber);color:var(--lc-amber-ink);border-color:transparent
+  background:var(--lc-action);color:var(--lc-amber-ink);border-color:transparent
 }
 .lc-home .button:hover,.lc-home .button.light:hover {background:var(--lc-amber-hover)}
-.lc-home .button.ghost {background:transparent;color:var(--lc-text);border-color:#81948c}
-.lc-home .button.ghost:hover,.lc-home .pricing .button.ghost:hover {background:#304443}
+.lc-home .button.ghost {background:transparent;color:var(--lc-text);border-color:#8093b0}
+.lc-home .button.ghost:hover,.lc-home .pricing .button.ghost:hover {background:#303f59}
 .lc-home .hero {
-  position:relative;background:radial-gradient(ellipse at 90% 2%,#244745 0,transparent 70%),linear-gradient(125deg,#101c1e 25%,#183232 100%);
+  position:relative;background:radial-gradient(ellipse at 90% 2%,#193b77 0,transparent 70%),linear-gradient(125deg,#101827 25%,#162b50 100%);
   padding:52px 0 62px
 }
 .lc-home .hero-grid {grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr);gap:42px}
 .lc-home .hero h1 {font-size:clamp(2.8rem,5.6vw,4.8rem)}
 .lc-home .hero .note,.lc-home .photo-caption {color:var(--lc-muted)}
 .lc-home .hero-photo {
-  border:1px solid #52635b;border-radius:16px;overflow:hidden;
+  border:1px solid #526785;border-radius:16px;overflow:hidden;
   box-shadow:0 25px 55px #0005
 }
 .lc-home .hero-photo img {aspect-ratio:1.17;box-shadow:none;border-radius:0}
 .lc-home .hero-photo::after {
-  content:"";position:absolute;inset:0;background:linear-gradient(0deg,#112a2a38,transparent 35%);pointer-events:none
+  content:"";position:absolute;inset:0;background:linear-gradient(0deg,#101b3638,transparent 35%);pointer-events:none
 }
-.lc-home .product {background:#1c2a2a;border-block:1px solid #405350;padding:58px 0 64px}
+.lc-home .product {background:#19253a;border-block:1px solid #41536e;padding:58px 0 64px}
 .lc-home .feature {border-left-color:var(--lc-amber)}
-.lc-home .mock {background:#111e20;border:1px solid #526b65;box-shadow:0 15px 40px #0004}
-.lc-home .mock-header {background:#223c3b;border-bottom:1px solid #526b65}
+.lc-home .mock {background:#101a2c;border:1px solid #526785;box-shadow:0 15px 40px #0004}
+.lc-home .mock-header {background:#21365a;border-bottom:1px solid #526785}
 .lc-home .mock-header small,.lc-home .mock-foot,.lc-home .metric span,.lc-home .mock-table small {color:var(--lc-muted)}
-.lc-home .metric,.lc-home .mock-table li {background:#223332;border-color:#435854}
+.lc-home .metric,.lc-home .mock-table li {background:#23324a;border-color:#41536e}
 .lc-home .metric strong {color:var(--lc-amber)}
 .lc-home .status {background:#224b3b;color:#a7e7c6}
 .lc-home .status.overdue {background:#53342e;color:#ffb9aa}
 .lc-home .status.today {background:#544222;color:#ffd38c}
-.lc-home .work {background:#171e1e;padding:64px 0}
-.lc-home .work figure img {border:1px solid #52635b;box-shadow:0 18px 38px #0004}
-.lc-home .pricing {background:linear-gradient(115deg,#143333,#1a2929);border-top:1px solid #405956;padding:58px 0}
+.lc-home .work {background:#121d30;padding:64px 0}
+.lc-home .work figure img {border:1px solid #526785;box-shadow:0 18px 38px #0004}
+.lc-home .pricing {background:linear-gradient(115deg,#172e56,#182437);border-top:1px solid #41536e;padding:58px 0}
 .lc-home .pricing p,.lc-home .price-label,.lc-home .price span {color:var(--lc-muted)}
-.lc-home .price-card {background:#263d39;border:1px solid #698278;border-top:3px solid var(--lc-amber);box-shadow:0 12px 30px #0003}
+.lc-home .price-card {background:#263a59;border:1px solid #6b83a5;border-top:3px solid var(--lc-amber);box-shadow:0 12px 30px #0003}
 .lc-home .price {color:var(--lc-amber)}
-.lc-home footer {background:#0d1719;border-top:1px solid #344747}
+.lc-home footer {background:#0d1523;border-top:1px solid #34445f}
 .lc-home .footer-row a:not(.brand) {color:var(--lc-muted)}
 /* Sign-in, cloud workspace and local demo */
-:is(.lc-auth,.lc-workspace,.lc-demo) header {background:linear-gradient(115deg,#101f22,#1c3d3b);border-bottom:1px solid #435956}
+:is(.lc-auth,.lc-workspace,.lc-demo) header {background:linear-gradient(115deg,#111b2d,#1c365f);border-bottom:1px solid #41536e}
 :is(.lc-auth,.lc-workspace,.lc-demo) .brandlink {color:var(--lc-text)!important}
 :is(.lc-auth,.lc-workspace,.lc-demo) :is(.panel,.card,.stat) {
   color:var(--lc-text);background:var(--lc-panel);border-color:var(--lc-line);box-shadow:0 10px 30px #0003
@@ -85,35 +89,35 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 :is(.lc-auth,.lc-workspace,.lc-demo) :is(input,select,textarea) {
   background:var(--lc-field);color:var(--lc-text);border-color:var(--lc-input-line)
 }
-:is(.lc-auth,.lc-workspace,.lc-demo) :is(input,textarea)::placeholder {color:#aebbb6;opacity:1}
+:is(.lc-auth,.lc-workspace,.lc-demo) :is(input,textarea)::placeholder {color:#aebdd4;opacity:1}
 :is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button) {
-  background:var(--lc-amber);color:var(--lc-amber-ink);border:1px solid transparent;
+  background:var(--lc-action);color:var(--lc-amber-ink);border:1px solid transparent;
 }
 :is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button):hover:not(:disabled) {background:var(--lc-amber-hover);color:var(--lc-amber-ink);filter:none}
-:is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button).secondary {background:var(--lc-raised);color:var(--lc-text);border-color:#617974}
-:is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button).secondary:hover:not(:disabled) {background:#3a514d;color:var(--lc-text)}
-:is(.lc-auth,.lc-workspace,.lc-demo) .note {background:#203b35;border-color:#4c7165;color:#d1f0df}
+:is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button).secondary {background:var(--lc-raised);color:var(--lc-text);border-color:#7187a8}
+:is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button).secondary:hover:not(:disabled) {background:#344764;color:var(--lc-text)}
+:is(.lc-auth,.lc-workspace,.lc-demo) .note {background:#213757;border-color:#5d79a2;color:#ddeaff}
 :is(.lc-auth,.lc-workspace,.lc-demo) .error {color:var(--lc-red)}
-:is(.lc-auth,.lc-workspace,.lc-demo) .success {color:var(--lc-mint)}
+:is(.lc-auth,.lc-workspace,.lc-demo) .success {color:var(--lc-success)}
 .lc-auth .panel {border-top-color:var(--lc-amber)}
 .lc-auth .panel h2 {color:var(--lc-text)}
 .lc-auth .panel a {color:var(--lc-mint)!important}
-.lc-auth .auth-photo {background:#243b36;border:1px solid #52635b}
+.lc-auth .auth-photo {background:#22344f;border:1px solid #526785}
 .lc-auth .auth-photo img {object-position:50% 50%}
 .lc-workspace #workspace .panel {border-color:var(--lc-line)}
 .lc-workspace .notice {background:#372b1d;border-color:#846639;color:#ffe1ae}
-.lc-workspace .stat {border-top-color:var(--lc-mint)}
-.lc-workspace .stat:nth-child(2) {border-top-color:var(--lc-amber)}
-.lc-workspace .stat:nth-child(3) {border-top-color:#96c7e6}
-.lc-workspace .stat:nth-child(4) {border-top-color:#a8b8b6}
+.lc-workspace .stat {border-top-color:var(--lc-amber)}
+.lc-workspace .stat:nth-child(2) {border-top-color:#ffd38c}
+.lc-workspace .stat:nth-child(3) {border-top-color:#80aefb}
+.lc-workspace .stat:nth-child(4) {border-top-color:#a9b9d1}
 .lc-workspace .stat strong,.lc-demo .card .stat {color:var(--lc-amber)}
 .lc-workspace .stat span,.lc-workspace .followup-counters span {color:var(--lc-muted)}
-.lc-workspace .pipeline-panel,.lc-workspace #customer-detail,.lc-workspace #activity-panel,.lc-workspace #edit-panel {border-top-color:#96c7e6!important}
+.lc-workspace .pipeline-panel,.lc-workspace #customer-detail,.lc-workspace #activity-panel,.lc-workspace #edit-panel {border-top-color:#80aefb!important}
 .lc-workspace .inquiry-panel {border-top-color:var(--lc-mint)!important}
-.lc-workspace .followups-panel {border-top-color:var(--lc-amber)!important}
-.lc-workspace .pipeline-stage {background:var(--lc-raised);color:var(--lc-text);border:2px solid #546b65}
-.lc-workspace .pipeline-stage:hover:not(:disabled) {background:#3a514d;color:var(--lc-text)}
-.lc-workspace .pipeline-stage.selected {background:#3a442d;border-color:var(--lc-amber);color:#ffe1ad}
+.lc-workspace .followups-panel {border-top-color:#ffd38c!important}
+.lc-workspace .pipeline-stage {background:var(--lc-raised);color:var(--lc-text);border:2px solid #546b8e}
+.lc-workspace .pipeline-stage:hover:not(:disabled) {background:#344764;color:var(--lc-text)}
+.lc-workspace .pipeline-stage.selected {background:#263c66;border-color:var(--lc-amber);color:#d9e8ff}
 .lc-workspace .followup-counters>div,.lc-workspace .customer-fields>div,.lc-workspace .detail-followup-form {background:var(--lc-field);border-color:var(--lc-line)}
 .lc-workspace .followup-counters strong {color:var(--lc-amber)}
 .lc-workspace :is(.followup-list li,.activity-entries li,.contact-fields),:is(.lc-workspace,.lc-demo) :is(th,td) {border-color:var(--lc-line)}
@@ -121,13 +125,13 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .lc-workspace .followup-date.late {color:var(--lc-red)}
 .lc-workspace .customer-fields a {color:var(--lc-mint)}
 .lc-workspace :is(.devtools,.add-panel) {background:var(--lc-panel)}
-.lc-workspace .tag {background:#244b3e;color:#b9efd1}
+.lc-workspace .tag {background:#263c66;color:#c7ddff}
 .lc-workspace .due {background:#503b23;color:#ffd38c}
 .lc-demo .card {border-top-color:var(--lc-amber)}
 .lc-demo :is(.eyebrow,.demo-context) {color:var(--lc-mint)}
-.lc-demo .pill {background:#254b40;color:#cbefde}
+.lc-demo .pill {background:#263c66;color:#c7ddff}
 .lc-demo thead,.lc-demo tbody tr:hover {background:var(--lc-raised)}
-.lc-demo .tag {background:#354746;color:var(--lc-text)}
+.lc-demo .tag {background:#354762;color:var(--lc-text)}
 .lc-demo .late {background:#53342e;color:#ffb9aa}
 .lc-demo .soon {background:#544222;color:#ffd38c}
 .lc-demo .good {background:#224b3b;color:#a7e7c6}
@@ -149,3 +153,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .lc-demo td:nth-child(4),.lc-demo th:nth-child(4){min-width:7rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 .workspace-footer-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin-top:14px}
 .workspace-footer-links a{color:var(--lc-mint);font-size:.92rem;font-weight:650;text-underline-offset:4px}
+
+/* The blue theme is applied only to the screen; retain semantic warning/success colors. */
+:is(.lc-auth,.lc-workspace,.lc-demo) header p {color:var(--lc-muted)}
+:is(.lc-auth,.lc-workspace,.lc-demo) header a:not(.brandlink){color:var(--lc-mint)}
+:is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button,a,input,select,textarea,summary,.scroll,.brandlink):focus-visible {outline:3px solid var(--lc-focus);outline-offset:4px}
+.lc-demo :is(input,select,textarea):focus {border-color:var(--lc-focus);outline:3px solid var(--lc-focus);outline-offset:2px}
+.lc-demo .demo-start a,.lc-demo .preview-link{color:var(--lc-mint)}
+.lc-workspace .pipeline-stage.selected {box-shadow:inset 0 0 0 1px var(--lc-accent)}
+@media(forced-colors:active){:is(.lc-auth,.lc-workspace,.lc-demo) :is(button,.button,a,input,select,textarea,summary,.scroll,.brandlink):focus-visible,.lc-demo :is(input,select,textarea):focus{outline-color:Highlight}.lc-workspace .pipeline-stage.selected{box-shadow:none;outline:3px solid Highlight}}
