@@ -171,9 +171,12 @@ async function exportCloudBackup(){
  button.disabled=true;message('Preparing your cloud inquiry backup…');
  try{
   await ensureAuth();
+  const exportUserId=auth.user.id;
   const payload=await fetchJSON(BASE+'/functions/v1/leadclinch-account-export',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+auth.access_token,'Content-Type':'application/json'},body:'{}',timeoutMs:90000});
   if(payload?.format!=='leadclinch-cloud-backup'||payload.version!==2||!Array.isArray(payload.inquiries)||!Array.isArray(payload.activities)||payload.inquiry_count!==payload.inquiries.length||payload.activity_count!==payload.activities.length)throw Error('Unexpected backup response.');
   const all=payload.inquiries,activities=payload.activities;
+  if(auth?.user?.id!==exportUserId)throw Error('Account changed while preparing the backup. Please retry.');
+  if(all.some(row=>row?.user_id!==exportUserId)||activities.some(row=>row?.user_id!==exportUserId))throw Error('Backup ownership verification failed. No file was downloaded.');
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');
   link.href=url;link.download='leadclinch-cloud-backup-'+today()+'.json';document.body.appendChild(link);link.click();link.remove();
