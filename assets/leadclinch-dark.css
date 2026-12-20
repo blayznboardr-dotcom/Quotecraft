@@ -145,3 +145,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   .lc-workspace .pipeline-stage.selected{outline:3px solid Highlight}
 }
 .lc-demo .card .stat {background:transparent;box-shadow:none;border:0}
+/* Keep estimated money values readable; narrow demo tables scroll horizontally. */
+.lc-demo td:nth-child(4),.lc-demo th:nth-child(4){min-width:7rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.workspace-footer-links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin-top:14px}
+.workspace-footer-links a{color:var(--lc-mint);font-size:.92rem;font-weight:650;text-underline-offset:4px}
