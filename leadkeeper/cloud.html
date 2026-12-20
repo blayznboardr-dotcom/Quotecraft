@@ -92,7 +92,7 @@ try{
 const rows=await api('GET','reminder_preferences?select=enabled,time_zone&user_id=eq.'+encodeURIComponent(auth.user.id));
 if(!Array.isArray(rows)||rows.length>1)return;
 const pref=rows[0];$('reminder-enabled').value=pref?.enabled?'on':'off';reminderZones(pref?.time_zone);
-$('daily-reminders').classList.remove('hidden');reminderMessage(pref?.enabled?'Saved preference: On.':'Daily reminders are off.');
+$('daily-reminders').classList.remove('hidden');reminderMessage(pref?.enabled?'Preference saved: On. Automatic reminder emails are not sent during this preview.':'Daily reminders are off. Automatic reminder emails are not sent during this preview.');
 }catch(err){
 reminderZones();$('daily-reminders').classList.remove('hidden');reminderMessage('Could not load saved reminder preferences. Refresh and try again.',true);
 }
