@@ -17,7 +17,7 @@ for (const path of pages) {
   // Static controls must have an associated label or accessible name.
   for (const match of html.matchAll(/<(input|select|textarea)\b[^>]*>/gi)) {
     const tag = match[0];
-    if (/\btype=["']hidden["']/i.test(tag) || /\baria-label(?:ledby)?\s*=/i.test(tag)) continue;
+    if (/\btype=["']hidden["']/i.test(tag) || /\shidden(?:\s|>)/i.test(tag) || /\baria-label(?:ledby)?\s*=/i.test(tag)) continue;
     const id = tag.match(/\bid=["']([^"']+)["']/i)?.[1];
     if (tag.includes("'+") || tag.includes('$' + '{')) continue;
     if (!id || (!html.includes('for="' + id + '"') && !html.includes("for='" + id + "'"))) {
