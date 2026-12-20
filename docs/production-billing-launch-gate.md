@@ -35,3 +35,10 @@ Independent new-account registration is untested because the owner has no spare 
 - [ ] Perform authorized two-account negative tests for customer-data isolation, including direct REST requests and ID substitution. The owner currently has no spare test email; use an approved test setup rather than requesting a new personal email.
 - [ ] Independently review session expiry, rate limits, account recovery, and end-to-end billing entitlement changes before launch.
 
+
+## Ownership-policy verification (2026-12-20)
+- [x] Queried `pg_policies` directly: `leads` SELECT/INSERT/UPDATE/DELETE all require `user_id = auth.uid()` and `has_active_subscription()`; UPDATE includes `WITH CHECK` to preserve ownership.
+- [x] `lead_activities` SELECT/INSERT require the caller's user ID, an active subscription, and a matching lead owned by the caller.
+- [x] `subscriptions` and `billing_entitlements` expose owner-filtered SELECT policies only; the `authenticated` role has SELECT but no INSERT/UPDATE/DELETE grants on either table.
+- [x] `legal_acceptances` has owner-filtered SELECT; signed-in clients have no direct INSERT grant, with consent recorded via a guarded RPC.
+- [ ] These are source-policy and grant checks, **not** a substitute for an independent authenticated cross-account attack test.
