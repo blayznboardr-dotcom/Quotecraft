@@ -47,3 +47,11 @@ Independent new-account registration is untested because the owner has no spare 
 - [x] Inspected `public.has_active_subscription()`: it requires the caller's `auth.uid()` and status `active` or `trialing`, but also permits `current_period_end IS NULL`.
 - [x] Read-only inspection of sandbox `subscriptions`: four active rows, **zero** missing `current_period_end`, and **zero** with a past period end. No currently observed row triggers the null-date branch.
 - [ ] Before enabling real billing, determine whether a missing period end should ever confer access. Test Stripe webhook transitions, incomplete/malformed period data, cancellation, and payment failures. Consider fail-closed behavior for null dates only after confirming expected Stripe semantics and migration impact. No entitlement function or subscription records were changed during this review.
+
+## Deployed Stripe reconciliation review (2026-12-20)
+- [x] Inspected deployed `hyper-responder` v7, `leadclinch-billing-portal` v5 and `create-checkou` v9 source.
+- [x] Webhook verifies Stripe HMAC signature and timestamp, fetches subscription state from Stripe, reconciles multiple mapped subscriptions, and ranks only active/trialing subscriptions with a **finite future** period end as entitled.
+- [x] Billing portal refreshes Stripe subscription state before opening the sandbox portal; both checkout and portal explicitly require `sk_test_` credentials.
+- [ ] **Rule mismatch:** `has_active_subscription()` allows `current_period_end IS NULL` for active/trialing rows, while webhook entitlement ranking requires a valid future date. Resolve before live billing; assess existing subscriptions and perform negative tests before changing the database function.
+- [ ] **Webhook sandbox guard:** unlike checkout and portal, the deployed webhook does not explicitly reject a non-`sk_test_` Stripe secret. Keep its configuration test-only and add an explicit guard before any live-mode rollout. Never switch credentials as a workaround.
+- [ ] Simulate cancellation-at-period-end, immediate cancellation, payment failure, renewal, duplicate/out-of-order webhooks, and two concurrent subscriptions in an isolated Stripe sandbox before approving live charges.
