@@ -45,7 +45,7 @@ header{padding-block:26px 36px}header h1{margin-top:15px;color:#fff;line-height:
 <p class="muted">Email delivery is limited to the designated sandbox test account. Saving preferences does not activate live email delivery.</p>
 <form id="reminder-form">
 <div class="grid"><div><label for="reminder-enabled">Daily reminders</label><select id="reminder-enabled"><option value="off">Off</option><option value="on">On</option></select></div><div><label for="reminder-zone">Your time zone</label><select id="reminder-zone" required></select></div></div>
-<p class="muted">Your time zone determines which follow-ups count as due today. Automatic email delivery is not active yet, and a local-morning delivery schedule has not been enabled.</p>
+<p class="muted">Your time zone determines which follow-ups count as due today. The 8–10 AM local-morning schedule is configured for testing, but automatic email delivery is not active yet.</p>
 <button id="reminder-save" type="submit">Save reminder preferences</button>
 <p id="reminder-result" class="status" role="status" aria-live="polite"></p>
 </form></section>
@@ -93,8 +93,7 @@ if(!Array.isArray(rows)||rows.length>1)return;
 const pref=rows[0];$('reminder-enabled').value=pref?.enabled?'on':'off';reminderZones(pref?.time_zone);
 $('daily-reminders').classList.remove('hidden');reminderMessage(pref?.enabled?'Saved preference: On.':'Daily reminders are off.');
 }catch(err){
-// The optional control stays hidden until the additive backend migration is available.
-$('daily-reminders').classList.add('hidden');
+reminderZones();$('daily-reminders').classList.remove('hidden');reminderMessage('Could not load saved reminder preferences. Refresh and try again.',true);
 }
 }
 $('reminder-form').onsubmit=async e=>{
