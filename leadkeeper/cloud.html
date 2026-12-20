@@ -136,28 +136,33 @@ $('rows').addEventListener('change',async e=>{const el=e.target.closest('select[
 
 $('rows').addEventListener('change',async e=>{const el=e.target.closest('input[data-action="followup"]');if(!el||busy)return;const lead=records.find(l=>l.id===el.dataset.id);if(!lead)return;const next=el.value||null;if(next===lead.follow_up_date)return;setBusy(true);message('Updating follow-up date…');try{await api('PATCH','leads?id=eq.'+encodeURIComponent(lead.id)+'&user_id=eq.'+encodeURIComponent(auth.user.id),{follow_up_date:next});setBusy(false);await load();if(detailId===lead.id){const updated=records.find(l=>l.id===lead.id);if(updated)refreshDetailsSummary(updated)}message('Follow-up date updated.')}catch(err){message(err.message,true);setBusy(false);render()}});
 $('checkout').addEventListener('click',async()=>{if(busy||subscriptionActive)return;setBusy(true);message('Preparing Stripe sandbox checkout…');try{await ensureAuth();const data=await fetchJSON(BASE+'/functions/v1/create-checkou',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+auth.access_token,'Content-Type':'application/json'},body:'{}'});if(!data?.url||!data.url.startsWith('https://checkout.stripe.com/'))throw Error('Unexpected Stripe checkout link.');message('Opening secure Stripe sandbox checkout. No real charges.');window.location.assign(data.url)}catch(e){message('Checkout could not start: '+e.message,true);setBusy(false)}});
-async function checkBilling(){try{const data=await api('GET','subscriptions?select=status,current_period_end&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=current_period_end.desc&limit=100');const eligible=Array.isArray(data)?data.filter(s=>['active','trialing'].includes(s.status)&&s.current_period_end&&new Date(s.current_period_end).getTime()>Date.now()):[];const sub=eligible[0]||(Array.isArray(data)?data[0]:null);const active=eligible.length>0;subscriptionActive=active;$('export-inquiries').disabled=!active||busy;$('checkout').disabled=active||busy;$('checkout').textContent=active?'Subscription active (sandbox)':'Start $79/month subscription (sandbox)';$('billingStatus').textContent=active?'Subscription: active (Stripe sandbox).':'Subscription: '+(sub?.status||'inactive')+'. An active subscription is required to access cloud inquiries.';$('workspace').classList.toggle('hidden',!active);if(!active){records=[];render();closeDetails();$('activity-panel').classList.add('hidden');activityId=null;closeEditor();}return active;}catch(e){subscriptionActive=false;$('workspace').classList.add('hidden');records=[];render();closeDetails();$('activity-panel').classList.add('hidden');activityId=null;closeEditor();$('checkout').disabled=true;$('billingStatus').textContent='Subscription could not be verified: '+e.message+' Refresh to retry. Checkout is disabled until verification succeeds.';return false;}}
+async function checkBilling(){try{const data=await api('GET','subscriptions?select=status,current_period_end&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=current_period_end.desc&limit=100');const eligible=Array.isArray(data)?data.filter(s=>['active','trialing'].includes(s.status)&&s.current_period_end&&new Date(s.current_period_end).getTime()>Date.now()):[];const sub=eligible[0]||(Array.isArray(data)?data[0]:null);const active=eligible.length>0;subscriptionActive=active;$('export-inquiries').disabled=!active||busy;$('checkout').disabled=active||busy;$('checkout').textContent=active?'Subscription active (sandbox)':'Start $79/month subscription (sandbox)';$('billingStatus').textContent=active?'Subscription: active (Stripe sandbox).':'Subscription: '+(sub?.status||'inactive')+'. An active subscription is required to access cloud inquiries.';$('workspace').classList.toggle('hidden',!active);if(!active){records=[];render();closeDetails();$('activity-panel').classList.add('hidden');activityId=null;closeEditor();}return active;}catch(e){subscriptionActive=false;$('workspace').classList.add('hidden');records=[];render();closeDetails();$('activity-panel').classList.add('hidden');activityId=null;closeEditor();$('checkout').disabled=true;$('export-inquiries').disabled=true;$('billingStatus').textContent='Subscription could not be verified: '+e.message+' Refresh to retry. Checkout is disabled until verification succeeds.';return false;}}
 async function exportCloudBackup(){
  const button=$('export-inquiries');
  if(busy||!subscriptionActive||!auth?.user?.id)return;
  button.disabled=true;message('Preparing your cloud inquiry backup…');
  try{
   await ensureAuth();
-  const all=[];const batchSize=200;
-  for(let offset=0;offset<100000;offset+=batchSize){
-   const query='leads?select=*&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=created_at.asc,id.asc&limit='+batchSize+'&offset='+offset;
-   const page=await api('GET',query);
-   if(!Array.isArray(page))throw Error('Unexpected response while exporting inquiries.');
-   all.push(...page);
-   if(page.length<batchSize)break;
-   if(offset+batchSize>=100000)throw Error('Backup exceeds the export safety limit. Contact support.');
+  const batchSize=200;
+  async function fetchAll(table){
+   const rows=[];
+   for(let offset=0;offset<100000;offset+=batchSize){
+    const query=table+'?select=*&user_id=eq.'+encodeURIComponent(auth.user.id)+'&order=created_at.asc,id.asc&limit='+batchSize+'&offset='+offset;
+    const page=await api('GET',query);
+    if(!Array.isArray(page))throw Error('Unexpected '+table+' response during backup.');
+    rows.push(...page);
+    if(page.length<batchSize)return rows;
+   }
+   throw Error('Backup exceeds the export safety limit. Contact support.');
   }
-  const payload={format:'leadclinch-cloud-inquiries',version:1,exported_at:new Date().toISOString(),record_count:all.length,inquiries:all};
+  const all=await fetchAll('leads');
+  const activities=await fetchAll('lead_activities');
+  const payload={format:'leadclinch-cloud-backup',version:2,exported_at:new Date().toISOString(),inquiry_count:all.length,activity_count:activities.length,inquiries:all,activities};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');
   link.href=url;link.download='leadclinch-cloud-backup-'+today()+'.json';document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
-  message('Downloaded '+all.length+' cloud inquiry(s). Keep this file private. This is a backup download, not a cloud restore feature.');
+  message('Downloaded '+all.length+' cloud inquiry(s) and '+activities.length+' activity record(s). Keep this file private. Cloud restore is not available.');
  }catch(err){message('Could not download cloud backup: '+err.message,true)}
  finally{button.disabled=!subscriptionActive||busy}
 }
