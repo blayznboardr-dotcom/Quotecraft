@@ -102,19 +102,22 @@ const select=$('reminder-zone');select.replaceChildren();
 for(const zone of zones){const option=document.createElement('option');option.value=zone;option.textContent=zone.replaceAll('_',' ');select.appendChild(option)}
 select.value=saved||browserZone;
 }
+let reminderPreferencesVerified=false;
 async function loadReminderSettings(){
 if(reminderSaving)return;
+reminderPreferencesVerified=false;$('reminder-save').disabled=true;
 try{
 const rows=await api('GET','reminder_preferences?select=enabled,time_zone&user_id=eq.'+encodeURIComponent(auth.user.id));
-if(!Array.isArray(rows)||rows.length>1)return;
+if(!Array.isArray(rows)||rows.length>1)throw Error('Unexpected reminder preferences response.');
 const pref=rows[0];$('reminder-enabled').value=pref?.enabled?'on':'off';reminderZones(pref?.time_zone);
+reminderPreferencesVerified=true;$('reminder-save').disabled=false;
 $('daily-reminders').classList.remove('hidden');reminderMessage(pref?.enabled?'Preference saved: On. Automatic reminder emails are not sent during this preview.':'Daily reminders are off. Automatic reminder emails are not sent during this preview.');
 }catch(err){
 reminderZones();$('daily-reminders').classList.remove('hidden');reminderMessage('Could not load saved reminder preferences. Refresh and try again.',true);
 }
 }
 $('reminder-form').onsubmit=async e=>{
-e.preventDefault();if(reminderSaving||!auth?.user?.id)return;
+e.preventDefault();if(reminderSaving||!reminderPreferencesVerified||!auth?.user?.id)return;
 reminderSaving=true;const enabled=$('reminder-enabled').value==='on',zone=$('reminder-zone').value;
 $('reminder-enabled').disabled=true;$('reminder-zone').disabled=true;$('reminder-save').disabled=true;reminderMessage('Saving reminder preferences…');
 try{
@@ -122,7 +125,7 @@ const rows=await api('POST','rpc/set_reminder_preferences',{p_enabled:enabled,p_
 if(!Array.isArray(rows)||rows.length!==1||rows[0].enabled!==enabled||rows[0].time_zone!==zone)throw Error('Preference save could not be verified.');
 reminderMessage('Saved: daily reminders '+(enabled?'on':'off')+'. Live delivery remains disabled.');
 }catch(err){reminderMessage('Could not confirm the save. Refresh to verify your saved preference.',true)}
-finally{reminderSaving=false;$('reminder-enabled').disabled=false;$('reminder-zone').disabled=false;$('reminder-save').disabled=false}
+finally{reminderSaving=false;$('reminder-enabled').disabled=false;$('reminder-zone').disabled=false;$('reminder-save').disabled=!reminderPreferencesVerified}
 };
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function render(){
