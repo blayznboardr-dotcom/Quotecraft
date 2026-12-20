@@ -20,6 +20,8 @@ for (const path of pages) {
     if (/\btype=["']hidden["']/i.test(tag) || /\shidden(?:\s|>)/i.test(tag) || /\baria-label(?:ledby)?\s*=/i.test(tag)) continue;
     const id = tag.match(/\bid=["']([^"']+)["']/i)?.[1];
     if (tag.includes("'+") || tag.includes('$' + '{')) continue;
+    const before = html.slice(0, match.index);
+    if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
     if (!id || (!html.includes('for="' + id + '"') && !html.includes("for='" + id + "'"))) {
       console.error('UNLABELLED CONTROL', path, tag.slice(0, 100)); errors++;
     }
