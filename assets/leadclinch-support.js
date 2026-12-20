@@ -38,14 +38,14 @@ msg('LeadClinch','Hi! I can answer common product, account and preview questions
 const chips=node('div','topics');chips.setAttribute('aria-label','Suggested questions');
 for(const t of topics.slice(0,6)){const b=node('button','topic',t.label);b.type='button';b.addEventListener('click',()=>ask(t.label,t));chips.append(b);}panel.append(chips);
 const form=node('form','composer');const label=node('label','sr','Ask a support question');label.htmlFor='lc-question';const input=node('input');input.id='lc-question';input.type='text';input.maxLength=500;input.placeholder='Type your question…';input.required=true;input.autocomplete='off';const send=node('button','send','Send');send.type='submit';form.append(label,input,send);panel.append(form);
-const opt=node('label','ai-opt');const consent=node('input');consent.type='checkbox';opt.append(consent,document.createTextNode('Use AI answers (optional)'));panel.append(opt);const privacy=node('p','privacy','Do not enter passwords, card details or private customer information. AI answers send your question to Groq and can make mistakes.');const policy=node('a','',' Privacy');policy.href=url('privacy.html');privacy.append(policy);panel.append(privacy);consent.addEventListener('change',()=>{aiPrevious='';});
+const privacy=node('p','privacy','By sending a question, you agree to AI processing by Groq. AI answers can make mistakes. Do not enter passwords, card details or private customer information.');const policy=node('a','',' Privacy');policy.href=url('privacy.html');privacy.append(policy);panel.append(privacy);
 const handoff=node('div','handoff');const email=node('button','email','Email support');email.type='button';const clear=node('button','clear','Clear chat');clear.type='button';handoff.append(email,clear);panel.append(handoff);
 const privatePattern=/(?:\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|\b(?:\d[ -]?){10,19}\b|\b(?:sk|gsk|pk|whsec)_[A-Za-z0-9_-]{10,}\b|\b(?:password|passcode|api key|token|security code)\s*[:=]\s*\S+)/i;
 async function ask(q,topic){
 q=q.trim();if(!q||busy)return;lastEntry=q;recent.push(q);if(recent.length>8)recent.shift();msg('You',q);input.value='';
 const result=topic||answerFor(q);
 if(privatePattern.test(q)){msg('LeadClinch','For your privacy, please do not send contact details, credentials or payment information in chat. Use Clear chat to remove it and ask again using only a general description.');return;}
-if(topic||!consent.checked||result.id==='security'){msg('LeadClinch',result.answer,result.links||[]);if(consent.checked)aiPrevious=q;return;}
+if(topic||result.id==='security'){msg('LeadClinch',result.answer,result.links||[]);aiPrevious=q;return;}
 busy=true;const n=revision;send.disabled=true;send.textContent='Wait…';const prior=aiPrevious;aiPrevious=q;
 try{
 const res=await fetch('https://uwzacxekjukllifsnyxh.supabase.co/functions/v1/leadclinch-support-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,previous:prior,consent:true}),signal:AbortSignal.timeout(15000)});
